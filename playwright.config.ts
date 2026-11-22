@@ -16,12 +16,12 @@ export default defineConfig({
     { name: "rules", testMatch: "booking-rules.spec.ts" },
     {
       name: "desktop",
-      testIgnore: "booking-rules.spec.ts",
+      testIgnore: ["booking-rules.spec.ts", "discovery*.spec.ts"],
       use: { ...devices["Desktop Chrome"], timezoneId: "Asia/Kolkata" },
     },
     {
       name: "mobile",
-      testIgnore: "booking-rules.spec.ts",
+      testIgnore: ["booking-rules.spec.ts", "discovery*.spec.ts"],
       use: {
         ...devices["iPhone 13"],
         defaultBrowserType: "chromium",

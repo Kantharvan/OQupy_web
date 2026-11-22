@@ -47,3 +47,8 @@ for (const outcome of ["recovered", "refresh rejected", "retry rejected"] as con
     expect(unexpected).toEqual([]);
   });
 }
+
+test("experimental discovery is unavailable when its server flag is off", async ({ request }) => {
+  expect((await request.get('/discover')).status()).toBe(404);
+  expect((await request.post('/api/discovery', { data: { message: 'studios', context: {} } })).status()).toBe(404);
+});
