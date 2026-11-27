@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 
 export function SiteHeader() {
@@ -7,7 +8,8 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <Link href="/studios" aria-label="OpenBee home" className="wordmark">
-        open<span>bee</span>
+        <Image src="/openbee-icon.png" width={36} height={36} alt="" className="brand-icon" />
+        <span className="brand-name">open<span>bee</span></span>
       </Link>
       <nav
         aria-label="Main navigation"

@@ -1,4 +1,4 @@
-# Oqupy web — Current user flows
+# OpenBee web — Current user flows
 
 This describes the current implemented frontend; historical review records remain under `docs/review/`. Source and tests define actual behavior; API contracts live in the separate backend/shared-contract repositories. Setup and test commands are in the [README](../README.md).
 

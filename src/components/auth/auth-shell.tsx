@@ -14,7 +14,7 @@ export function AuthShell({
       <SiteHeader />
       <main className="auth-layout">
         <section className="auth-story">
-          <p className="eyebrow">THE FLOOR IS YOURS</p>
+          <p className="eyebrow">BE OPEN TO YOUR NEXT THING</p>
           <h1>
             A little space.
             <br />

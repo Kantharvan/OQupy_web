@@ -46,13 +46,13 @@ transport wraps the ordered wire messages with application search context.
 The runtime catalog schema is `src/lib/discovery/contract.ts`; no conformance to
 the full upstream test suite is claimed. The official renderer is a viable
 future choice for richer surfaces, but would add a web-specific state/rendering
-layer and a separate Zod major. The bounded adapter keeps existing OQupy styles
+layer and a separate Zod major. The bounded adapter keeps existing OpenBee styles
 and gives native clients a small reusable contract. Upgrade version and catalog
 intentionally, with fixtures and compatibility tests, when expanding scope.
 
 ## Implemented flow and boundaries
 
-`/discover` → `POST /api/discovery` → validated intent/context → public OQupy
+`/discover` → `POST /api/discovery` → validated intent/context → public OpenBee
 GETs → validated A2UI snapshot → trusted React controls → existing booking page.
 
 - Server-only `A2UI_DISCOVERY_ENABLED=true` gates page and endpoint; off by default.
@@ -129,7 +129,7 @@ that the experiment page/API return 404 with the flag disabled.
    Move/reuse the orchestrator behind a configured development endpoint, with
    auth, quotas and explicit API origin policy for both client platforms.
 3. On the mobile experiment branch, map the same four components to View, Text,
-   TextInput, Pressable and existing OQupy cards/theme. Use Expo Router for the
+   TextInput, Pressable and existing OpenBee cards/theme. Use Expo Router for the
    existing studio/reserve handoff, preserving date/start/duration. No React DOM
    renderer, WebView substitution, Flutter or API keys in the mobile bundle.
 4. Add native persistence and cancellation/stale-response handling; validate

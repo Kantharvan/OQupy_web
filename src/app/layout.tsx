@@ -15,8 +15,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OpenBee — The floor is yours.",
-  description: "Book studio spaces near you.",
+  metadataBase: new URL(process.env.SITE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")),
+  title: "OpenBee — Be open to your next thing.",
+  description: "Find creative spaces for dance, music, movement and your next thing.",
+  applicationName: "OpenBee",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({

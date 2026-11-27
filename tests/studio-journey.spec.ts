@@ -252,6 +252,10 @@ test("narrow layouts keep all content within the viewport", async ({
   ]) {
     await page.goto(url);
     await expect(page.locator("main")).toBeVisible();
+    await expect(page.getByRole("link", { name: "OpenBee home" })).toBeVisible();
+    await expect(page).toHaveTitle("OpenBee — Be open to your next thing.");
+    await expect(page.locator(".brand-icon")).toBeVisible();
+    await expect.poll(() => page.locator(".brand-icon").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     if (url === "/login" || url.startsWith("/verify-otp"))
       await page.screenshot({
         path: testInfo.outputPath(url === "/login" ? "login.png" : "otp.png"),

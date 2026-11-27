@@ -1,4 +1,4 @@
-# Oqupy web — Current decisions
+# OpenBee web — Current decisions
 
 ## Stack and ownership
 

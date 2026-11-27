@@ -1,0 +1,17 @@
+{
+  "name": "OpenBee",
+  "short_name": "OpenBee",
+  "description": "Be open to your next thing.",
+  "start_url": "/studios",
+  "display": "standalone",
+  "background_color": "#10100f",
+  "theme_color": "#10100f",
+  "icons": [
+    {
+      "src": "/openbee-icon.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
