@@ -6,8 +6,8 @@ export function SiteHeader() {
   const { user } = useAuth();
   return (
     <header className="site-header">
-      <Link href="/studios" aria-label="Oqupy home" className="wordmark">
-        OQ<span>U</span>PY<span className="brand-dot">.</span>
+      <Link href="/studios" aria-label="OpenBee home" className="wordmark">
+        open<span>bee</span>
       </Link>
       <nav
         aria-label="Main navigation"

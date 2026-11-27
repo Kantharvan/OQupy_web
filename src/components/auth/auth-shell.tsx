@@ -28,7 +28,7 @@ export function AuthShell({
           </div>
         </section>
         <section className="auth-panel" aria-label={title}>
-          <p className="eyebrow">WELCOME TO OQUPY</p>
+          <p className="eyebrow">WELCOME TO OPENBEE</p>
           <h2>{title}</h2>
           <p className="page-description">{description}</p>
           {children}

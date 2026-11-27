@@ -1,6 +1,6 @@
 import type { AvailabilityResponse } from "@/lib/api/studios";
 
-// Oqupy currently serves Indian studios. A studio timezone belongs in the API
+// OpenBee currently serves Indian studios. A studio timezone belongs in the API
 // before supporting venues outside India; never use the visitor's browser zone.
 export const STUDIO_TIME_ZONE = "Asia/Kolkata";
 export function studioToday() {

@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OQupy — The floor is yours.",
+  title: "OpenBee — The floor is yours.",
   description: "Book studio spaces near you.",
 };
 

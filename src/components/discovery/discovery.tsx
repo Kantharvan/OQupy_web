@@ -67,7 +67,7 @@ export function Discovery() {
   if (context.location) fallback.set("location", context.location);
   if (context.activity) fallback.set("search", context.activity);
   return <><SiteHeader /><main className="mx-auto max-w-6xl px-4 py-10 space-y-6">
-    <p className="text-brand-soft text-sm">OQupy discovery · Experimental</p>
+    <p className="text-brand-soft text-sm">OpenBee discovery · Experimental</p>
     <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight">A space for what you have in mind.</h1>
     <p className="text-stone-400">Describe your session, then refine the spaces together. This preview uses a limited language parser, not a general AI assistant.</p>
     <form className="flex flex-col sm:flex-row gap-3" onSubmit={e => { e.preventDefault(); void search(); }}>
