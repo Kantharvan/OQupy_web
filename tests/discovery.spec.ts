@@ -64,7 +64,7 @@ test('search, refine, persist, recover and hand off without booking', async ({ p
   await expect(page.getByLabel('Location', { exact: true })).toHaveValue('Indiranagar');
   await page.getByLabel('Location', { exact: true }).fill('Offline');
   await page.getByRole('button', { name: 'Find spaces', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Search could not complete' })).toBeVisible();
   await expect(page.getByLabel('Maximum ₹/hour')).toHaveValue('1500');
   await page.getByLabel('Location', { exact: true }).fill('Indiranagar');
   await page.getByRole('button', { name: 'Find spaces', exact: true }).click();
@@ -80,7 +80,7 @@ test('malformed UI payload is never rendered and reset clears persistence', asyn
   await page.goto('/discover');
   await page.route('**/api/discovery', route => route.fulfill({ json: { component: 'Script', text: 'unsafe response' } }));
   await page.getByRole('button', { name: 'Find spaces', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Search could not complete' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'unsafe response' })).toHaveCount(0);
   await page.getByLabel('Location', { exact: true }).fill('Indiranagar');
   await page.getByRole('button', { name: 'Reset search' }).click();
