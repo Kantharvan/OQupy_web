@@ -2,11 +2,18 @@
 import { useEffect, useState } from "react";
 import { getPublicClasses, type PublicClass } from "@/lib/api/bookings";
 import { enroll, getStudentEnrollments } from "@/lib/api/enrollments";
+import { useFeatures } from "@/context/FeatureContext";
 import { useAuth } from "@/context/AuthContext";
 import { formatSessionDate, durationLabel } from "@/lib/booking/availability";
 import { t } from "@/styles/tokens";
 export function PublicEventsSection({ studioId }: { studioId: string }) {
   const { user } = useAuth();
+  const features = useFeatures();
+  return user && features.community ? <EnabledPublicEvents key={user.id} studioId={studioId} /> : null;
+}
+function EnabledPublicEvents({ studioId }: { studioId: string }) {
+  const { user } = useAuth();
+  const features = useFeatures();
   const [events, setEvents] = useState<PublicClass[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
@@ -48,6 +55,7 @@ export function PublicEventsSection({ studioId }: { studioId: string }) {
   }, [studioId, user]);
 
   async function handleEnroll(bookingId: string) {
+    if (!features.community) return;
     setEnrollingId(bookingId);
     setErrors((prev) => {
       const n = { ...prev };
@@ -58,6 +66,7 @@ export function PublicEventsSection({ studioId }: { studioId: string }) {
       await enroll(bookingId);
       setEnrolledIds((prev) => new Set([...prev, bookingId]));
     } catch (err) {
+      features.refresh();
       const msg = err instanceof Error ? err.message : "Failed to enroll";
       setErrors((prev) => ({ ...prev, [bookingId]: msg }));
     } finally {

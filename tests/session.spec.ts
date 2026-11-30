@@ -15,6 +15,7 @@ for (const outcome of ["recovered", "refresh rejected", "retry rejected"] as con
     await page.route("http://127.0.0.1:4400/api/v1/**", async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
+      if (path === "/api/v1/features") return route.fulfill({ json: { community: { enabled: false, revision: 0 } } });
       if (path === "/api/v1/auth/refresh") {
         refreshes++;
         expect(req.postDataJSON()).toEqual({ refreshToken: "saved-refresh" });

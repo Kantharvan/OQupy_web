@@ -60,7 +60,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Kantharvan/OQupy_srv
-          ref: ${{ inputs.companion_ref || 'main' }}
+          # This experiment depends on the unmerged feature-controls API.
+          # Other branches and release verification continue to use main.
+          ref: ${{ inputs.companion_ref || (github.event_name == 'pull_request' && github.head_ref == 'experiment/a2ui-agentic-ux' && '6cae223b5d0bbdd1e40227ff5ee159e5395b2df7') || 'main' }}
           ssh-key: ${{ secrets.OQUPY_SRV_READ_KEY }}
           persist-credentials: false
           path: server

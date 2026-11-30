@@ -1,0 +1,254 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { useFeatures } from "@/context/FeatureContext";
+import { apiRequest } from "@/lib/api/client";
+import { getUsers, type AdminUser } from "@/lib/api/admin";
+import { t } from "@/styles/tokens";
+type Mode = "off" | "testers" | "everyone";
+type Setting = { mode: Mode; testerIds: string[]; revision: number };
+type Change = {
+  id: string;
+  actorId: string;
+  previousMode: Mode;
+  mode: Mode;
+  revision: number;
+  createdAt: string;
+};
+const labels: Record<Mode, string> = {
+  off: "Off",
+  testers: "Test accounts only",
+  everyone: "Everyone",
+};
+export default function FeaturePage() {
+  const { user } = useAuth();
+  return user?.role === "admin" ? (
+    <Controls key={user.id} />
+  ) : (
+    <p>Admin access required.</p>
+  );
+}
+function Controls() {
+  const features = useFeatures();
+  const [saved, setSaved] = useState<Setting>();
+  const [mode, setMode] = useState<Mode>("off");
+  const [testerIds, setTesterIds] = useState<string[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [history, setHistory] = useState<Change[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState(false);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [setting, changes] = await Promise.all([
+          apiRequest<Setting>("/admin/features/community"),
+          apiRequest<{ data: Change[] }>(
+            "/admin/features/community/history?limit=20",
+          ),
+        ]);
+        const accounts: AdminUser[] = [];
+        for (let page = 1; ; page++) {
+          const result = await getUsers(page, 100);
+          accounts.push(...result.data);
+          if (!result.data.length || accounts.length >= result.total) break;
+        }
+        if (!active) return;
+        setSaved(setting);
+        setMode(setting.mode);
+        setTesterIds(setting.testerIds);
+        setHistory(changes.data);
+        setUsers(accounts);
+      } catch {
+        if (active)
+          setMessage("Could not load feature settings. Reload to try again.");
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [reload]);
+  async function save() {
+    if (!saved || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiRequest<Setting>("/admin/features/community", {
+        method: "PATCH",
+        body: { mode, testerIds, expectedRevision: saved.revision },
+      });
+      setSaved(undefined);
+      setReview(false);
+      setMessage("Community settings saved.");
+      features.refresh();
+      setReload((value) => value + 1);
+    } catch (error) {
+      // Never replay an ambiguous mutation or silently overwrite a newer revision.
+      setMessage(
+        `${error instanceof Error ? error.message : "Save failed"} Reload settings to check the current state before trying again.`,
+      );
+      setSaved(undefined);
+      setReview(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="eyebrow">RELEASE CONTROLS</p>
+        <h1 className="text-2xl font-semibold">
+          Release features at your pace
+        </h1>
+        <p className="text-muted mt-2">
+          Controls apply to supported web and mobile versions. Existing
+          activities and studio bookings stay available.
+        </p>
+      </div>
+      <section
+        className={`${t.cardBox} p-6 space-y-4`}
+        aria-label="Community release"
+      >
+        <h2 className="text-xl font-semibold">Community</h2>
+        <p>Discover sessions, view hosts and join new sessions.</p>
+        <fieldset disabled={!saved || busy || review} className="space-y-4">
+          <label className="block">
+            Available to
+            <select
+              aria-label="Available to"
+              className={`${t.inputField} block mt-2 w-full`}
+              value={mode}
+              onChange={(event) => setMode(event.target.value as Mode)}
+            >
+              {Object.entries(labels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {mode === "testers" && (
+            <div>
+              <p className="mb-2">
+                Active admins can preview automatically. Choose up to 100
+                additional test accounts.
+              </p>
+              <div className="max-h-64 overflow-y-auto space-y-2">
+                {users
+                  .filter(
+                    (user) =>
+                      (user.isActive && user.role !== "admin") ||
+                      testerIds.includes(user.id),
+                  )
+                  .map((user) => (
+                    <label key={user.id} className="flex gap-3 items-center">
+                      <input
+                        type="checkbox"
+                        checked={testerIds.includes(user.id)}
+                        disabled={
+                          !testerIds.includes(user.id) &&
+                          (!user.isActive || testerIds.length >= 100)
+                        }
+                        onChange={(event) =>
+                          setTesterIds((ids) =>
+                            event.target.checked
+                              ? [...ids, user.id]
+                              : ids.filter((id) => id !== user.id),
+                          )
+                        }
+                      />
+                      <span>
+                        {user.name || user.email || user.id}
+                        {!user.isActive ? " (inactive — remove to save)" : ""}
+                      </span>
+                    </label>
+                  ))}
+              </div>
+            </div>
+          )}
+        </fieldset>
+        {saved && (
+          <p className="text-sm">
+            Current: {labels[saved.mode]} · Revision {saved.revision}
+          </p>
+        )}
+        {!review ? (
+          <button
+            className={t.btnPrimary}
+            disabled={!saved || busy}
+            onClick={() => setReview(true)}
+          >
+            Review change
+          </button>
+        ) : (
+          <div
+            className="space-y-3"
+            role="group"
+            aria-label="Confirm release change"
+          >
+            <p>
+              Set Community to <strong>{labels[mode]}</strong>? This changes
+              discovery and new joins. Joined activities and withdrawal remain
+              available.
+            </p>
+            <button
+              className={t.btnPrimary}
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              {busy ? "Saving…" : "Confirm release change"}
+            </button>
+            <button
+              className="button-secondary ml-3"
+              disabled={busy}
+              onClick={() => setReview(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+        <button
+          className="button-secondary ml-3"
+          disabled={busy}
+          onClick={() => {
+            setSaved(undefined);
+            setReview(false);
+            setMessage("");
+            setReload((value) => value + 1);
+          }}
+        >
+          Reload settings
+        </button>
+        {message && <p role="status">{message}</p>}
+      </section>
+      <section className={`${t.cardBox} p-6 space-y-3`}>
+        <h2 className="font-semibold">Recent changes</h2>
+        <p className="text-sm">
+          Latest 20 changes. The full audit history is retained on the server.
+        </p>
+        {history.length === 0 ? (
+          <p>No changes recorded.</p>
+        ) : (
+          <ul className="space-y-3">
+            {history.map((change) => (
+              <li key={change.id}>
+                <strong>
+                  {labels[change.previousMode]} → {labels[change.mode]}
+                </strong>
+                <p className="text-sm">
+                  {users.find((user) => user.id === change.actorId)?.name ||
+                    "Admin"}{" "}
+                  · {new Date(change.createdAt).toLocaleString()} · Revision{" "}
+                  {change.revision}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
