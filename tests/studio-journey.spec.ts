@@ -41,6 +41,7 @@ async function mockAPI(
   await page.route("http://127.0.0.1:4400/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/v1", "");
+    if (path === "/features") return route.fulfill({ json: { community: { enabled: true, revision: 1 } } });
     let body: unknown;
     if (path === "/studios")
       body = {
@@ -252,6 +253,10 @@ test("narrow layouts keep all content within the viewport", async ({
   ]) {
     await page.goto(url);
     await expect(page.locator("main")).toBeVisible();
+    await expect(page.getByRole("link", { name: "OpenBee home" })).toBeVisible();
+    await expect(page).toHaveTitle("OpenBee — Be open to your next thing.");
+    await expect(page.locator(".brand-icon")).toBeVisible();
+    await expect.poll(() => page.locator(".brand-icon").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     if (url === "/login" || url.startsWith("/verify-otp"))
       await page.screenshot({
         path: testInfo.outputPath(url === "/login" ? "login.png" : "otp.png"),
@@ -511,4 +516,18 @@ test("students load public classes without owner access and can retry enrollment
   await expect(page.getByRole("button", { name: "Enroll", exact: true })).toHaveCount(0);
 
   expect(api.unexpected).toEqual([]);
+});
+
+test('disabled, malformed or failed feature responses leave studio discovery usable and never fetch new classes', async ({ page }) => {
+  await mockAPI(page, { authenticated: true });
+  let classReads = 0;
+  await page.route('**/bookings/public/studio/**', route => { classReads++; return route.fulfill({ json: { data: [], total: 0 } }); });
+  for (const response of [{ status: 200, json: { community: { enabled: false, revision: 1 } } }, { status: 200, json: { community: { enabled: 'true' } } }, { status: 503, json: {} }]) {
+    await page.route('**/api/v1/features', route => route.fulfill(response));
+    await page.goto(studioURL);
+    await expect(page.getByRole('heading', { name: studio.name, exact: true })).toBeVisible();
+    await expect(page.getByLabel('Session length (hours)')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Enroll', exact: true })).toHaveCount(0);
+  }
+  expect(classReads).toBe(0);
 });

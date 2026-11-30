@@ -1,4 +1,4 @@
-# Contributing to Oqupy
+# Contributing to OpenBee
 
 All changes go through a focused pull request. Do not push application changes
 directly to main or merge/deploy without the maintainer's direction.

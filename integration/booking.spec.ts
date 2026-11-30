@@ -21,6 +21,28 @@ test("mobile booking reaches PostgreSQL, owner approval reaches the customer, an
   request,
 }) => {
   expect((await request.get(`${api}/health`)).ok()).toBe(true);
+  const admin = fixture.users.find((u) => u.role === "admin")!;
+  const auth = await request.post(`${api}/auth/refresh`, {
+    data: { refreshToken: admin.refresh },
+  });
+  const headers = {
+    Authorization: `Bearer ${(await auth.json()).accessToken}`,
+  };
+  const setting = await (
+    await request.get(`${api}/admin/features/community`, { headers })
+  ).json();
+  expect(
+    (
+      await request.patch(`${api}/admin/features/community`, {
+        headers,
+        data: {
+          mode: "off",
+          testerIds: [],
+          expectedRevision: setting.revision,
+        },
+      })
+    ).ok(),
+  ).toBe(true);
   const student = fixture.users.find((u) => u.role === "student")!;
   const owner = fixture.users.find((u) => u.role === "studio_owner")!;
   const customerContext = await browser.newContext({
@@ -54,13 +76,14 @@ test("mobile booking reaches PostgreSQL, owner approval reaches the customer, an
   }
   try {
     const customer = await customerContext.newPage();
-    const publicClasses = customer.waitForResponse((r) =>
-      r.url().startsWith(`${api}/bookings/public/studio/${fixture.studio.id}?`),
-    );
+    let classReads = 0;
+    customer.on("request", (r) => {
+      if (r.url().includes("/bookings/public/studio/")) classReads++;
+    });
     await customer.goto(
       `/studios/${encodeURIComponent(fixture.studio.name)}?date=${fixture.date}&duration=1.5&time=10%3A00`,
     );
-    expect((await publicClasses).status()).toBe(200);
+    expect(classReads).toBe(0);
     await expect(
       customer.getByRole("heading", { name: fixture.studio.name }),
     ).toBeVisible();
@@ -110,7 +133,10 @@ test("mobile booking reaches PostgreSQL, owner approval reaches the customer, an
       .locator(".session-card")
       .filter({ hasText: "Real backend rehearsal" });
     await expect(customerCard).toContainText("Confirmed");
-    await customer.screenshot({ path: "test-results/mvp-flows/cancel-booking-mobile.png", fullPage: true });
+    await customer.screenshot({
+      path: "test-results/mvp-flows/cancel-booking-mobile.png",
+      fullPage: true,
+    });
     const busy = await request.get(
       `${api}/studios/${fixture.studio.id}/availability?date=${fixture.date}`,
     );
@@ -137,6 +163,17 @@ test("mobile booking reaches PostgreSQL, owner approval reaches the customer, an
         ),
       ).toBe(true);
   } finally {
+    const current = await (
+      await request.get(`${api}/admin/features/community`, { headers })
+    ).json();
+    await request.patch(`${api}/admin/features/community`, {
+      headers,
+      data: {
+        mode: "everyone",
+        testerIds: [],
+        expectedRevision: current.revision,
+      },
+    });
     await customerContext.close();
     await ownerContext.close();
   }

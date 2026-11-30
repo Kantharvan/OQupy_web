@@ -1,5 +1,5 @@
 /**
- * OQupy design tokens — single source of truth for Tailwind classes.
+ * OpenBee design tokens — single source of truth for Tailwind classes.
  *
  * These map to CSS custom properties defined in globals.css @theme.
  * Import and use these in every component so changing the theme only

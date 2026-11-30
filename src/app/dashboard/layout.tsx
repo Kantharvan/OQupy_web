@@ -41,7 +41,7 @@ export default function DashboardLayout({
       : []),
     ...common.slice(1),
     ...(user?.role === "admin"
-      ? [{ href: "/dashboard/admin", label: "Admin", icon: "⚙" }]
+      ? [{ href: "/dashboard/admin", label: "Admin", icon: "⚙" }, { href: "/dashboard/admin/features", label: "Feature controls", icon: "◇" }]
       : []),
   ];
   async function signOut() {

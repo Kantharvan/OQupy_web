@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { FeatureProvider } from "@/context/FeatureContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { GoogleProvider } from "@/context/GoogleProvider";
 
@@ -15,8 +16,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OQupy — The floor is yours.",
-  description: "Book studio spaces near you.",
+  metadataBase: new URL(process.env.SITE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")),
+  title: "OpenBee — Be open to your next thing.",
+  description: "Find creative spaces for dance, music, movement and your next thing.",
+  applicationName: "OpenBee",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({
@@ -31,7 +35,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-bg-page text-white antialiased">
         <GoogleProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider><FeatureProvider>{children}</FeatureProvider></AuthProvider>
         </GoogleProvider>
       </body>
     </html>

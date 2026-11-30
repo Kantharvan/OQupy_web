@@ -14,7 +14,7 @@ export function AuthShell({
       <SiteHeader />
       <main className="auth-layout">
         <section className="auth-story">
-          <p className="eyebrow">THE FLOOR IS YOURS</p>
+          <p className="eyebrow">BE OPEN TO YOUR NEXT THING</p>
           <h1>
             A little space.
             <br />
@@ -28,7 +28,7 @@ export function AuthShell({
           </div>
         </section>
         <section className="auth-panel" aria-label={title}>
-          <p className="eyebrow">WELCOME TO OQUPY</p>
+          <p className="eyebrow">WELCOME TO OPENBEE</p>
           <h2>{title}</h2>
           <p className="page-description">{description}</p>
           {children}

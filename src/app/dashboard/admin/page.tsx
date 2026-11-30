@@ -59,7 +59,7 @@ export default function DashboardAdminPage() {
       <PageHeading
         eyebrow="PLATFORM CARE"
         title="Keep the community moving."
-        description="Review new spaces and manage who can do what across Oqupy."
+        description="Review new spaces and manage who can do what across OpenBee."
       />
       <div className="filter-bar">
         <button

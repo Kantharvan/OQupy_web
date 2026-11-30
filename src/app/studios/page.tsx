@@ -217,7 +217,7 @@ function StudiosContent() {
           </nav>
         )}
         <footer className="site-footer">
-          <span>OQupy — The floor is yours.</span>
+          <span>OpenBee — Be open to your next thing.</span>
           <span>Choose your space. Check a date. Make a request.</span>
         </footer>
       </main>

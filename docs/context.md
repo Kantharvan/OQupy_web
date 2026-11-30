@@ -1,6 +1,6 @@
-# Oqupy web — Context
+# OpenBee web — Context
 
-Oqupy is a creative-space marketplace for students, instructors and studio owners. This repository contains the Next.js App Router web client; [OQupy_srv](https://github.com/Kantharvan/OQupy_srv) implements the REST API.
+OpenBee is a creative-space marketplace for students, instructors and studio owners. This repository contains the Next.js App Router web client; [OQupy_srv](https://github.com/Kantharvan/OQupy_srv) implements the REST API.
 
 The production web app is [oqupy-web.vercel.app](https://oqupy-web.vercel.app/studios). The client and smoke workflow currently target `https://oqupy-prod.up.railway.app/api/v1`. Local work should explicitly target a disposable backend; see the [setup guide](../README.md).
 

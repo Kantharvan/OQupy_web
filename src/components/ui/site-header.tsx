@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 
 export function SiteHeader() {
   const { user } = useAuth();
   return (
     <header className="site-header">
-      <Link href="/studios" aria-label="Oqupy home" className="wordmark">
-        OQ<span>U</span>PY<span className="brand-dot">.</span>
+      <Link href="/studios" aria-label="OpenBee home" className="wordmark">
+        <Image src="/openbee-icon.png" width={36} height={36} alt="" className="brand-icon" />
+        <span className="brand-name">open<span>bee</span></span>
       </Link>
       <nav
         aria-label="Main navigation"
