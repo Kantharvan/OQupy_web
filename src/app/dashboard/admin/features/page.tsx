@@ -22,13 +22,29 @@ const labels: Record<Mode, string> = {
 };
 export default function FeaturePage() {
   const { user } = useAuth();
+  const [feature, select] = useState("community");
   return user?.role === "admin" ? (
-    <Controls key={user.id} />
+    <>
+      <div className="flex gap-4 mb-4">
+        {["community", "workshops"].map((k) => (
+          <button
+            key={k}
+            className={feature === k ? t.btnPrimary : "button-secondary"}
+            aria-pressed={feature === k}
+            onClick={() => select(k)}
+          >
+            {k === "community" ? "Community" : "Workshops"}
+          </button>
+        ))}
+      </div>
+      <Controls key={user.id + feature} feature={feature} />
+    </>
   ) : (
     <p>Admin access required.</p>
   );
 }
-function Controls() {
+function Controls({ feature }: { feature: string }) {
+  const name = feature === "community" ? "Community" : "Workshops";
   const features = useFeatures();
   const [saved, setSaved] = useState<Setting>();
   const [mode, setMode] = useState<Mode>("off");
@@ -44,9 +60,9 @@ function Controls() {
     async function load() {
       try {
         const [setting, changes] = await Promise.all([
-          apiRequest<Setting>("/admin/features/community"),
+          apiRequest<Setting>(`/admin/features/${feature}`),
           apiRequest<{ data: Change[] }>(
-            "/admin/features/community/history?limit=20",
+            `/admin/features/${feature}/history?limit=20`,
           ),
         ]);
         const accounts: AdminUser[] = [];
@@ -70,19 +86,19 @@ function Controls() {
     return () => {
       active = false;
     };
-  }, [reload]);
+  }, [reload, feature]);
   async function save() {
     if (!saved || busy) return;
     setBusy(true);
     setMessage("");
     try {
-      await apiRequest<Setting>("/admin/features/community", {
+      await apiRequest<Setting>(`/admin/features/${feature}`, {
         method: "PATCH",
         body: { mode, testerIds, expectedRevision: saved.revision },
       });
       setSaved(undefined);
       setReview(false);
-      setMessage("Community settings saved.");
+      setMessage(name + " settings saved.");
       features.refresh();
       setReload((value) => value + 1);
     } catch (error) {
@@ -110,10 +126,14 @@ function Controls() {
       </div>
       <section
         className={`${t.cardBox} p-6 space-y-4`}
-        aria-label="Community release"
+        aria-label={name + " release"}
       >
-        <h2 className="text-xl font-semibold">Community</h2>
-        <p>Discover sessions, view hosts and join new sessions.</p>
+        <h2 className="text-xl font-semibold">{name}</h2>
+        <p>
+          {"community" === feature
+            ? "Discover sessions, view hosts and join new sessions."
+            : "Publish, share and register for workshops. Existing participants keep access when off."}
+        </p>
         <fieldset disabled={!saved || busy || review} className="space-y-4">
           <label className="block">
             Available to
@@ -190,7 +210,7 @@ function Controls() {
             aria-label="Confirm release change"
           >
             <p>
-              Set Community to <strong>{labels[mode]}</strong>? This changes
+              Set {name} to <strong>{labels[mode]}</strong>? This changes
               discovery and new joins. Joined activities and withdrawal remain
               available.
             </p>

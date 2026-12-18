@@ -157,3 +157,22 @@ test('saving locks editing until the authoritative reload completes', async ({ p
   await page.getByLabel('Available to').selectOption('off');
   await expect(page.getByLabel('Available to')).toHaveValue('off');
 });
+
+test("workshop release controls save without touching Community", async ({page})=>{
+ const state=await setup(page);
+ let writes=0;
+ await page.route('**/admin/features/workshops',route=>{
+ if(route.request().method()==='PATCH'){
+ expect(route.request().postDataJSON()).toEqual({mode:'everyone',testerIds:[],expectedRevision:0});
+ writes++;
+ }
+ return route.fulfill({json:{mode:writes?'everyone':'off',testerIds:[],revision:writes}});
+ });
+ await page.goto('/dashboard/admin/features');
+ await page.getByRole('button',{name:'Workshops'}).click();
+ await page.getByLabel('Available to').selectOption('everyone');
+ await page.getByRole('button',{name:'Review change'}).click();
+ await page.getByRole('button',{name:'Confirm release change'}).click();
+ await expect(page.getByText('Current: Everyone · Revision 1')).toBeVisible();
+ expect(state.writes).toBe(0);
+});
