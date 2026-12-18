@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getStudios, type StudiosResponse } from "@/lib/api/studios";
+import { WorkshopLink } from "@/components/workshops";
 import { SiteHeader } from "@/components/ui/site-header";
 import { StudioCard } from "@/components/studios/studio-card";
 
@@ -49,7 +50,7 @@ function StudiosContent() {
 
   return (
     <>
-      <SiteHeader />
+      <SiteHeader /><WorkshopLink/>
       <main className="page-wrap">
         <section className="browse-intro">
           <div>

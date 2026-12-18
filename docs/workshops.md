@@ -1,0 +1,23 @@
+# Workshop pilot
+
+Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. No payment, verification, refund, attendance or reminder is processed.
+
+## Rollout
+
+1. Apply the backend migration 202612160001_workshops and verify the Workshops control is Off. Deploy compatible clients before enabling discovery. Older clients ignore the added feature field.
+2. In the web dashboard under Admin → Features → Workshops choose Test accounts only, add an instructor or owner and a student, review and confirm. Community remains independent. Admin access to a test rollout does not grant a hosting role.
+3. In a controlled environment, try an external venue and a confirmed private studio slot. Open the invite as a tester and as an anonymous visitor. Check the last seat, duplicate attempts, roster privacy, withdrawal, close, reopen and cancellation. Test real devices and platform sharing before inviting students.
+4. Everyone allows anonymous previews and signed-in registration. Public links and external addresses may be shared or cached by third parties. Tester-only links require sign-in and have generic previews. Turning Workshops off prevents discovery, creation, reopening and registration. Hosts and participants retain personal access and can close, cancel or withdraw. A cancelled workshop does not cancel its underlying studio rental.
+
+## API under /api/v1
+
+- GET /features includes workshops.enabled and revision. An optional personal flag preserves the private entry point when disabled. Admin settings and history follow the Community contract at /admin/features/workshops.
+- GET /workshops lists upcoming visible workshops. GET /workshops/mine includes hosted and joined records. GET /workshops/:id adds an optional base64 JPEG. GET /workshops/:id/roster returns participant names, available email and registration timestamps only to the host.
+- GET /workshops/venues lists unused confirmed private instructor or owner bookings. POST /workshops accepts title, category, level, description, fee, capacity (1–500), optional JPEG poster (up to 86,000 base64 characters), plus either bookingId or venue, startsAt (UTC ISO from IST input) and minutes. The server re-encodes posters, strips metadata and derives linked times and addresses from the confirmed booking. External venues are arranged by the host. Publishing opens registration immediately.
+- PATCH /workshops/:id accepts action join, leave, close, open or cancel. Seat changes serialize per workshop. A linked booking cancellation or deletion disables the workshop. A private booking can be linked once. Public studio events keep their original enrollment flow.
+
+Lists are intended for the initial pilot. Add pagination and move the small database-backed posters to media storage before expanding to large catalogues. After uncertain network results check personal records before submitting again.
+
+## Web entry points
+
+Explore workshops from /studios or open /workshops from the workspace. Invite links use /workshops/<uuid>. Set SITE_URL to the canonical web origin for Open Graph images. Server metadata reads anonymous data without cookies. Test link unfurling with the actual public domain before sharing.

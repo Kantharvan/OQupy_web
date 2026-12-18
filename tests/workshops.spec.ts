@@ -1,0 +1,237 @@
+const mobile = false;
+import { test, expect, type Page } from "@playwright/test";
+const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
+const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
+async function setup(page: Page, role = "student", enabled = true) {
+  const state = {
+    writes: [] as string[],
+    joined: false,
+    open: true,
+    fail: false,
+    full: false,
+    publication: {},
+  };
+  if (role)
+    await page.addInitScript(
+      (m) =>
+        (m ? sessionStorage : localStorage).setItem("oqupy_refresh", "test"),
+      mobile,
+    );
+  await page.route(
+    "http://127.0.0.1:" + (mobile ? "4402" : "4400") + "/api/v1/**",
+    async (route) => {
+      const path = new URL(route.request().url()).pathname.slice(7);
+      const send = (json: unknown, status = 200) =>
+        route.fulfill({ status, json });
+      if (path === "/auth/refresh") return send({ accessToken: "session" });
+      if (path === "/auth/me")
+        return send({
+          id: "member",
+          name: "Member",
+          role,
+          phone: null,
+          email: "member@example.test",
+        });
+      if (path === "/features")
+        return send({
+          community: { enabled: false, revision: 1 },
+          workshops: { enabled, revision: 2 },
+        });
+      const item = {
+        id,
+        title: "Jazz basics",
+        category: "Dance",
+        level: "Beginner",
+        description: "Bring water",
+        fee: 400,
+        capacity: 8,
+        going: state.full ? 8 : 1,
+        host: "Host",
+        venue: "Community Hall",
+        startsAt: "2035-01-10T11:30:00Z",
+        minutes: 90,
+        open: state.open,
+        hosting: role === "instructor",
+        joined: state.joined,
+        cancelled: false,
+      };
+      if (path === "/workshops/venues")
+        return send([
+          {
+            id,
+            studioName: "Room A",
+            durationHours: 1,
+            dateTime: item.startsAt,
+          },
+        ]);
+      if (path.endsWith("/roster"))
+        return send([
+          {
+            joinedAt: item.startsAt,
+            student: { name: "Asha", email: "asha@example.test" },
+          },
+        ]);
+      if (path === "/workshops" && route.request().method() === "POST") {
+        state.publication = route.request().postDataJSON();
+        state.writes.push("publish");
+        return send({ id }, 201);
+      }
+      if (path === "/workshops" || path === "/workshops/mine")
+        return send(
+          path.endsWith("mine") && !item.hosting && !item.joined ? [] : [item],
+        );
+      if (path === "/workshops/" + id) {
+        if (route.request().method() === "PATCH") {
+          const { action } = route.request().postDataJSON();
+          state.writes.push(action);
+          if (state.fail) return send({}, 409);
+          if (action === "close") state.open = false;
+          if (action === "join" || action === "leave")
+            state.joined = action === "join";
+          return send({ id });
+        }
+        return send(item);
+      }
+      return send({}, 404);
+    },
+  );
+  return state;
+}
+const click = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true }).click();
+test("register, review, withdraw and never collect money", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto(detail);
+  await expect(page.getByText(/Arrange payment/)).toBeVisible();
+  await click(page, "Register");
+  await click(page, "Go back");
+  expect(state.writes).toEqual([]);
+  await click(page, "Register");
+  await click(page, "Confirm register");
+  await expect(page.getByText(/Registration confirmed/)).toBeVisible();
+  await click(page, "Withdraw");
+  await click(page, "Confirm withdraw");
+  await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
+  expect(state.writes).toEqual(["join", "leave"]);
+});
+test("failed join refreshes without replay or false success", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.fail = true;
+  await page.goto(detail);
+  await click(page, "Register");
+  await click(page, "Confirm register");
+  await expect(page.getByText(/Could not confirm/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Register", exact: true }),
+  ).toBeVisible();
+  expect(state.writes).toEqual(["join"]);
+});
+test("disabled flag preserves withdrawal and hides new registration", async ({
+  page,
+}) => {
+  const state = await setup(page, "student", false);
+  state.joined = true;
+  await page.goto(detail);
+  await click(page, "Withdraw");
+  await click(page, "Confirm withdraw");
+  await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+});
+test("full workshop has no registration or roster", async ({ page }) => {
+  const state = await setup(page);
+  state.full = true;
+  await page.goto(detail);
+  await expect(page.getByText("Full", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+  await expect(page.getByText(/asha@/)).toHaveCount(0);
+});
+test("host publishes external venue in IST, sees roster and confirms closure", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  await page.goto("/workshops");
+  await click(page, "Host a workshop");
+  for (const [name, v] of [
+    ["Workshop title", "Jazz basics"],
+    ["Category", "Dance"],
+    ["About this workshop", "Bring water"],
+    ["Venue name", "Community Hall"],
+    ["Seats", "8"],
+    ["Date (", "2035-01-10"],
+    ["Start in IST", "17:00"],
+  ])
+    await page.getByLabel(name).fill(v);
+  await click(page, "Publish workshop");
+  await expect(page.getByText(/asha@example.test/)).toBeVisible();
+  expect(state.publication).toMatchObject({
+    venue: "Community Hall",
+    fee: 0,
+    capacity: 8,
+    startsAt: "2035-01-10T11:30:00.000Z",
+  });
+  await click(page, "Close registration");
+  await click(page, "Confirm close registration");
+  await expect(
+    page.getByRole("button", { name: "Open registration" }),
+  ).toBeVisible();
+  expect(state.writes).toEqual(["publish", "close"]);
+});
+test("public invite keeps the exact workshop through sign-in", async ({
+  page,
+}) => {
+  await setup(page, "");
+  await page.goto(detail);
+  const link = page.getByRole("link", { name: "Sign in to register" });
+  await expect(link).toHaveAttribute(
+    "href",
+    "/login?next=" + encodeURIComponent(detail),
+  );
+});
+test("linking a confirmed booking omits client venue and dates", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  await page.goto("/workshops");
+  await click(page, "Host a workshop");
+  if (mobile) await page.getByRole("button", { name: /Room A/ }).click();
+  else await page.getByRole("combobox", { name: "Venue" }).selectOption(id);
+  await expect(page.getByLabel("Venue name")).toHaveCount(0);
+  for (const [name, v] of [
+    ["Workshop title", "Jazz basics"],
+    ["Category", "Dance"],
+    ["About this workshop", "Bring water"],
+    ["Seats", "8"],
+  ])
+    await page.getByLabel(name).fill(v);
+  await click(page, "Publish workshop");
+  await expect(page.getByText(/asha@example.test/)).toBeVisible();
+  expect(state.publication).toMatchObject({ bookingId: id, capacity: 8 });
+  expect(state.publication).not.toHaveProperty("venue");
+  expect(state.publication).not.toHaveProperty("startsAt");
+});
+test("host cannot accidentally cancel when reviewing workshop actions", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  await page.goto(detail);
+  await click(page, "Cancel workshop");
+  await expect(page.getByText(/cannot be undone/)).toBeVisible();
+  await click(page, "Go back");
+  expect(state.writes).toEqual([]);
+  await expect(
+    page.getByRole("button", { name: "Close registration" }),
+  ).toBeVisible();
+});
+test("off blocks publishing and hides discovery cards", async ({ page }) => {
+  const state = await setup(page, "instructor", false);
+  await page.goto("/workshops");
+  await expect(page.getByRole("heading",{name:"My workshops"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Coming up"})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/Jazz basics/})).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Host a workshop" }),
+  ).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});

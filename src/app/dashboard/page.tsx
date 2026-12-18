@@ -8,6 +8,7 @@ import {
   getUserBookings,
   type Booking,
 } from "@/lib/api/bookings";
+import { WorkshopLink } from "@/components/workshops";
 import { PageHeading } from "@/components/ui/page-heading";
 import { BookingCard } from "@/components/dashboard/booking-card";
 import { priceLabel, money } from "@/lib/booking/price";
@@ -67,7 +68,7 @@ export default function DashboardOverviewPage() {
     .reduce((sum, b) => sum + (b.paymentAmount || 0), 0);
   return (
     <>
-      <PageHeading
+      <WorkshopLink personal/><PageHeading
         eyebrow={owner ? "YOUR STUDIO, IN MOTION" : "MAKE ROOM FOR WHAT’S NEXT"}
         title={`Welcome back${user?.name ? `, ${user.name.split(" ")[0]}` : ""}.`}
         description={
