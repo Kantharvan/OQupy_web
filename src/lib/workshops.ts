@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 export type Workshop = {
+  draft?: boolean;
+  awaitingApproval?: boolean;
   id: string;
   title: string;
   description: string;
@@ -71,6 +73,9 @@ export const when = (iso: string) =>
     hour12: true,
   }) + " IST";
 export function status(w: Workshop) {
+  if (w.draft && !w.cancelled && Date.parse(w.startsAt) > Date.now())
+    return w.awaitingApproval ? "Awaiting studio approval" : "Ready to publish";
+
   return w.cancelled
     ? "Cancelled"
     : Date.parse(w.startsAt) <= Date.now()
@@ -85,7 +90,7 @@ export function status(w: Workshop) {
 }
 export const price = (fee: number) =>
   fee ? "₹" + fee + " per person" : "Free";
-export function payload(d: Draft) {
+export function payload(d: Draft, newStudio = false) {
   const {
     title,
     category,
@@ -101,9 +106,13 @@ export function payload(d: Draft) {
     capacity = Number(d.capacity),
     minutes = Number(d.minutes);
   if (
-    [title, category, level, description, ...(bookingId ? [] : [venue])].some(
-      (v) => v.trim().length < 2,
-    )
+    [
+      title,
+      category,
+      level,
+      description,
+      ...(bookingId || newStudio ? [] : [venue]),
+    ].some((v) => v.trim().length < 2)
   )
     throw Error("Complete the workshop and venue details.");
   if (
@@ -123,6 +132,7 @@ export function payload(d: Draft) {
     capacity,
     poster: poster || undefined,
   };
+  if (newStudio) return base;
   if (bookingId) return { ...base, bookingId };
   const start = new Date(date + "T" + time + ":00+05:30");
   if (
@@ -140,6 +150,7 @@ export function payload(d: Draft) {
   return { ...base, venue, startsAt: start.toISOString(), minutes };
 }
 export const actions = {
+  publish: "Publish workshop",
   join: "Register",
   leave: "Withdraw",
   close: "Close registration",
@@ -149,6 +160,8 @@ export const actions = {
 export type ActionName = keyof typeof actions;
 export function options(w: Workshop, enabled: boolean): ActionName[] {
   if (w.cancelled || Date.parse(w.startsAt) <= Date.now()) return [];
+  if (w.draft)
+    return w.hosting && enabled && !w.awaitingApproval ? ["publish"] : [];
   if (w.hosting)
     return [
       ...(w.open ? ["close" as const] : enabled ? ["open" as const] : []),
@@ -206,6 +219,7 @@ export function useWorkshop(request: Transport, id: string) {
       say(
         {
           join: "Registration confirmed. No payment collected.",
+          publish: "Workshop published. Registration is open.",
           leave: "Registration withdrawn.",
           cancel: "Workshop cancelled.",
           close: "Registration closed.",
@@ -232,5 +246,42 @@ export function useWorkshop(request: Transport, id: string) {
     message,
     confirm,
     reload,
+  };
+}
+
+export type WorkshopRequest = {
+  title: string;
+  description: string;
+  category: string;
+  level: string;
+  capacity: number;
+  fee: number;
+  poster?: string;
+};
+export function useStudioSearch<T>(request: Transport, enabled: boolean) {
+  const [term, setTerm] = useState("");
+  const [page, setPage] = useState(1);
+  const [revision, retry] = useState(0);
+  const { data, failed } = useRead<{ data: T[]; total: number }>(
+    request,
+    enabled
+      ? "/studios?page=" +
+          page +
+          "&limit=10&search=" +
+          encodeURIComponent(term.trim())
+      : "",
+    revision,
+  );
+  return {
+    term,
+    search: (value: string) => {
+      setTerm(value);
+      setPage(1);
+    },
+    rows: data?.data,
+    failed,
+    retry: () => retry((n) => n + 1),
+    previous: page > 1 ? () => setPage(page - 1) : undefined,
+    next: data && page * 10 < data.total ? () => setPage(page + 1) : undefined,
   };
 }

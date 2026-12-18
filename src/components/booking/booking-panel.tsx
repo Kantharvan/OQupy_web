@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import type { WorkshopRequest } from "@/lib/workshops";
+import { apiRequest } from "@/lib/api/client";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -19,7 +22,16 @@ import {
   durationLabel,
 } from "@/lib/booking/availability";
 
-export function BookingPanel({ studio }: { studio: Studio }) {
+export function BookingPanel({
+  studio,
+  workshop,
+}: {
+  studio: Studio;
+  workshop?: WorkshopRequest;
+}) {
+  const router = useRouter();
+  const lock = useRef(false);
+  const [uncertain, setUncertain] = useState(false);
   const params = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
   const initialDate = params.get("date") || "";
@@ -44,7 +56,7 @@ export function BookingPanel({ studio }: { studio: Studio }) {
   const [retry, setRetry] = useState(0);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [event, setEvent] = useState("");
+  const [event, setEvent] = useState(workshop?.title ?? "");
   const [isPublic, setIsPublic] = useState(false);
   const rate = hourlyRate(studio.price);
   const isInstructor = user?.role === "instructor";
@@ -88,6 +100,7 @@ export function BookingPanel({ studio }: { studio: Studio }) {
     !!user &&
     user.role !== "studio_owner" &&
     !!user.role &&
+    !uncertain &&
     !sending;
   const nextQuery = new URLSearchParams();
   if (date) nextQuery.set("date", date);
@@ -97,10 +110,41 @@ export function BookingPanel({ studio }: { studio: Studio }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!canBook || rate === null) return;
+    if (!canBook || rate === null || lock.current) return;
+    lock.current = true;
     setSending(true);
     setFormError("");
     try {
+      if (workshop) {
+        const result = await apiRequest<{
+          id: string;
+          booking: {
+            status: string;
+            bookedBy: string;
+            studioId: string;
+            isPublic: boolean;
+          };
+        }>("/workshops/request", {
+          method: "POST",
+          body: {
+            ...workshop,
+            studioId: studio.id,
+            dateTime: slotISO(date, time),
+            durationHours: duration,
+          },
+        });
+        if (
+          !result.id ||
+          result.booking?.bookedBy !== user?.id ||
+          result.booking?.studioId !== studio.id ||
+          result.booking.isPublic !== false ||
+          result.booking.status !== "AwaitingApproval"
+        )
+          throw Error("Unexpected response");
+        setUncertain(true);
+        router.replace("/workshops/" + result.id);
+        return;
+      }
       await createBooking({
         studioId: studio.id,
         bookingType: isInstructor ? "instructor_event" : "student_practice",
@@ -115,6 +159,13 @@ export function BookingPanel({ studio }: { studio: Studio }) {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Booking could not be requested";
+      if (workshop && !/conflict|already booked|overlap/i.test(message)) {
+        setUncertain(true);
+        setFormError(
+          "Request unconfirmed. Check My workshops and your studio bookings before trying again.",
+        );
+        return;
+      }
       setFormError(
         /conflict|already booked|overlap/i.test(message)
           ? "That time was just taken. Choose another available time."
@@ -124,6 +175,7 @@ export function BookingPanel({ studio }: { studio: Studio }) {
       setLoading(true);
       setRetry((n) => n + 1);
     } finally {
+      lock.current = false;
       setSending(false);
     }
   }
@@ -273,6 +325,7 @@ export function BookingPanel({ studio }: { studio: Studio }) {
                   ? "Class or event name"
                   : "What’s your session for?"}
                 <input
+                  readOnly={!!workshop}
                   value={event}
                   onChange={(e) => setEvent(e.target.value)}
                   placeholder="e.g. Dance rehearsal"
@@ -280,7 +333,7 @@ export function BookingPanel({ studio }: { studio: Studio }) {
                   required
                 />
               </label>
-              {isInstructor && (
+              {isInstructor && !workshop && (
                 <label className="flex gap-3 text-sm text-stone-300">
                   <input
                     type="checkbox"
@@ -333,7 +386,9 @@ export function BookingPanel({ studio }: { studio: Studio }) {
               {sending ? "Sending request…" : "Request booking →"}
             </button>
             <p className="text-center text-xs leading-5 text-stone-400">
-              Subject to approval. No payment is taken now.
+              {workshop
+                ? "Saves a private workshop draft. Publish separately after approval. No payment taken."
+                : "Subject to approval. No payment is taken now."}
             </p>
           </>
         )}

@@ -21,3 +21,11 @@ Lists are intended for the initial pilot. Add pagination and move the small data
 ## Web entry points
 
 Explore workshops from /studios or open /workshops from the workspace. Invite links use /workshops/<uuid>. Set SITE_URL to the canonical web origin for Open Graph images. Server metadata reads anonymous data without cookies. Test link unfurling with the actual public domain before sharing.
+
+## Three instructor venue paths
+
+- **Book a studio** searches the studio catalogue. Select a space, fill in the workshop, choose an available time and send a private booking request. The server saves the request and workshop draft atomically. After studio approval open My workshops, refresh booking status, review and confirm Publish workshop. Approval alone never opens registration. Manage the rental separately in Bookings. Linked requests cannot be edited into public classes or moved to different times.
+- **Use an existing booking** selects an unused, confirmed private reservation. Public classes already have enrollment and cannot be linked. The server supplies the date, duration and address.
+- **External venue** takes an address and IST time without creating a studio reservation.
+
+Apply migration 202612160002_workshop_drafts along with the workshop tables. POST /workshops/request takes the workshop fields plus studioId, dateTime and durationHours. It returns the private draft ID and booking. PATCH /workshops/:id with action publish checks host ownership, the feature setting, venue eligibility, future time and confirmed booking again. Drafts are private, including after approval. The host can resume on either client after submission. Unsaved form edits before sending stay on the current screen.

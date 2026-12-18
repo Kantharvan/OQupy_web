@@ -195,8 +195,8 @@ test("linking a confirmed booking omits client venue and dates", async ({
   const state = await setup(page, "instructor");
   await page.goto("/workshops");
   await click(page, "Host a workshop");
-  if (mobile) await page.getByRole("button", { name: /Room A/ }).click();
-  else await page.getByRole("combobox", { name: "Venue" }).selectOption(id);
+  await click(page, "Use an existing booking");
+  await page.getByRole("combobox", { name: "Venue" }).selectOption(id);
   await expect(page.getByLabel("Venue name")).toHaveCount(0);
   for (const [name, v] of [
     ["Workshop title", "Jazz basics"],
@@ -227,11 +227,146 @@ test("host cannot accidentally cancel when reviewing workshop actions", async ({
 test("off blocks publishing and hides discovery cards", async ({ page }) => {
   const state = await setup(page, "instructor", false);
   await page.goto("/workshops");
-  await expect(page.getByRole("heading",{name:"My workshops"})).toBeVisible();
-  await expect(page.getByRole("heading",{name:"Coming up"})).toHaveCount(0);
-  await expect(page.getByRole("link",{name:/Jazz basics/})).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "My workshops" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Jazz basics/ })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Host a workshop" }),
   ).toHaveCount(0);
   expect(state.writes).toEqual([]);
+});
+test("reserve privately, resume after approval, publish only on explicit confirmation", async ({
+  page,
+}) => {
+  await page.clock.install({ time: Date.parse("2030-01-07T02:00:00Z") });
+  const state = await setup(page, "instructor");
+  const studio = {
+    id,
+    name: "Dance room",
+    location: "Bengaluru",
+    price: "1200",
+    type: ["Dance"],
+    amenities: [],
+    images: [],
+    cancellationPolicy: 12,
+  };
+  const base = "http://127.0.0.1:" + (mobile ? "4402" : "4400") + "/api/v1";
+  await page.route(base + "/studios?*", (route) =>
+    route.fulfill({ json: { data: [studio], total: 1 } }),
+  );
+  await page.route(base + "/studios/*/availability?*", (route) =>
+    route.fulfill({
+      json: {
+        date: "2030-01-07",
+        operationalHours: { open: "09:00", close: "12:00" },
+        busy: [],
+      },
+    }),
+  );
+  let pending = true,
+    draft = true;
+  await page.route(base + "/workshops/request", (route) => {
+    const body = route.request().postDataJSON();
+    state.writes.push("request");
+    state.publication = body;
+    return route.fulfill({
+      status: 201,
+      json: {
+        id,
+        booking: {
+          id: "booking",
+          bookedBy: "member",
+          isPublic: false,
+          studioId: id,
+          status: "AwaitingApproval",
+          dateTime: body.dateTime,
+          durationHours: body.durationHours,
+          eventName: body.title,
+        },
+      },
+    });
+  });
+  await page.route(base + "/workshops/" + id, (route) => {
+    if (route.request().method() === "PATCH") {
+      state.writes.push(route.request().postDataJSON().action);
+      draft = false;
+      return route.fulfill({ json: { id } });
+    }
+    return route.fulfill({
+      json: {
+        id,
+        title: "Jazz basics",
+        draft,
+        awaitingApproval: pending,
+        venue: studio.name,
+        level: "Open",
+        category: "Dance",
+        host: "Member",
+        description: "Bring water",
+        minutes: 60,
+        startsAt: "2030-01-07T03:30:00Z",
+        hosting: true,
+        cancelled: false,
+        open: !draft,
+        fee: 0,
+        capacity: 8,
+        going: 0,
+      },
+    });
+  });
+  await page.goto("/workshops");
+  await click(page, "Host a workshop");
+  await click(page, "Book a studio");
+  await page.getByRole("button", { name: /Dance room/ }).click();
+  for (const [name, v] of [
+    ["Workshop title", "Jazz basics"],
+    ["Category", "Dance"],
+    ["About this workshop", "Bring water"],
+    ["Seats", "8"],
+  ])
+    await page.getByLabel(name).fill(v);
+  await click(page, "Choose studio time");
+  await expect(
+    page.getByText("Open for student enrollment after approval"),
+  ).toHaveCount(0);
+  if (mobile) {
+    await page
+      .getByRole("combobox", { name: "Start time", exact: true })
+      .selectOption("09:00");
+    await page
+      .getByRole("combobox", { name: "End time", exact: true })
+      .selectOption("10:00");
+    await click(page, "Review booking");
+  } else {
+    await page.getByLabel("Date", { exact: true }).fill("2030-01-07");
+    await click(page, "9:00 AM");
+  }
+  expect(state.writes).toEqual([]);
+  await page
+    .getByRole("button", {
+      name: mobile ? "Send booking request" : /Request booking/,
+    })
+    .click();
+  await expect(
+    page.getByText("Awaiting studio approval", { exact: true }),
+  ).toBeVisible();
+  expect(state.publication).toMatchObject({
+    title: "Jazz basics",
+    studioId: id,
+    capacity: 8,
+    durationHours: 1,
+    dateTime: "2030-01-07T03:30:00.000Z",
+  });
+  await expect(
+    page.getByRole("button", { name: "Publish workshop" }),
+  ).toHaveCount(0);
+  pending = false;
+  await click(page, "Refresh booking status");
+  await click(page, "Publish workshop");
+  expect(state.writes).toEqual(["request"]);
+  await click(page, "Confirm publish workshop");
+  await expect(page.getByText(/Workshop published/)).toBeVisible();
+  expect(state.writes).toEqual(["request", "publish"]);
 });

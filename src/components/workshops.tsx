@@ -1,5 +1,8 @@
 "use client";
-import { useState, useRef } from "react";
+import { BookingPanel } from "@/components/booking/booking-panel";
+import type { Studio } from "@/lib/api/studios";
+import { priceLabel } from "@/lib/booking/price";
+import { Suspense, useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -9,6 +12,8 @@ import { SiteHeader } from "@/components/ui/site-header";
 import { apiRequest } from "@/lib/api/client";
 import {
   actions,
+  useStudioSearch,
+  type WorkshopRequest,
   blank,
   labels,
   options,
@@ -150,6 +155,11 @@ async function resize(file: File) {
   }
 }
 function Create() {
+  const { user } = useAuth();
+  const [mode, choose] = useState("external");
+  const [studio, select] = useState<Studio>();
+  const [request, reserve] = useState<WorkshopRequest>();
+  const studios = useStudioSearch<Studio>(apiRequest, mode === "new");
   const [d, set] = useState(blank);
   const [busy, wait] = useState(false);
   const [error, say] = useState("");
@@ -161,7 +171,15 @@ function Create() {
     if (lock.current) return;
     let body;
     try {
-      body = payload(d);
+      body = payload(d, mode === "new");
+      if (mode === "new") {
+        if (!studio) throw Error("Choose a studio.");
+        reserve(body);
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (mode === "existing" && !d.bookingId)
+        throw Error("Choose a confirmed booking.");
     } catch (e) {
       say((e as Error).message);
       return;
@@ -179,6 +197,25 @@ function Create() {
       say("Publication unconfirmed. Check My workshops before trying again.");
     }
   }
+  if (request && studio)
+    return (
+      <section className="space-y-4">
+        <button className={t.link} onClick={() => reserve(undefined)}>
+          ← Edit workshop
+        </button>
+        <h2 className="text-2xl font-semibold">{studio.name}</h2>
+        <p>
+          {studio.location} · {request.title}
+        </p>
+        <p>
+          Studio rental is separate from the workshop fee. Your draft stays
+          private until you publish after approval.
+        </p>
+        <Suspense fallback={<p>Loading availability…</p>}>
+          <BookingPanel key={studio.id} studio={studio} workshop={request} />
+        </Suspense>
+      </section>
+    );
   return (
     <form
       onSubmit={(e) => {
@@ -211,30 +248,125 @@ function Create() {
           />
         </label>
         {d.poster && <Poster data={d.poster} />}
-        <label className="block">
-          Venue
-          <select
-            className={t.inputField}
-            value={d.bookingId}
-            onChange={(e) => set({ ...d, bookingId: e.target.value })}
-          >
-            <option value="">External venue</option>
-            {slots.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.studioName} · {when(s.dateTime)} · {s.durationHours} h
+        <p className="eyebrow">Where are you hosting?</p>
+        <div className="flex gap-2 flex-wrap">
+          {[
+            ...(user?.role === "instructor" ? [["new", "Book a studio"]] : []),
+            ["existing", "Use an existing booking"],
+            ["external", "External venue"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={key === mode}
+              className={mode === key ? t.btnPrimary : "button-secondary"}
+              onClick={() => {
+                choose(key);
+                set({ ...d, bookingId: "" });
+                say("");
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode === "existing" && (
+          <label className="block">
+            Venue
+            <select
+              required
+              className={t.inputField}
+              value={d.bookingId}
+              onChange={(e) => set({ ...d, bookingId: e.target.value })}
+            >
+              <option value="">
+                {slots.failed
+                  ? "Bookings unavailable"
+                  : slots.data?.length
+                    ? "Choose a private booking"
+                    : "No confirmed private bookings"}
               </option>
-            ))}
-          </select>
-        </label>
-        <p className="text-sm text-muted">
-          {slots.failed ? "Studio bookings unavailable. " : ""}Use a confirmed
-          private booking or a venue you’ve arranged. The address will be
-          public.
-        </p>
+              {slots.data?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.studioName} · {when(s.dateTime)} · {s.durationHours} h
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {mode === "external" && (
+          <p>Use a venue you’ve arranged. This address will be public.</p>
+        )}
+        {mode === "new" && (
+          <section className="space-y-3">
+            <label>
+              Search studios
+              <input
+                className={t.inputField}
+                value={studios.term}
+                onChange={(e) => {
+                  select(undefined);
+                  studios.search(e.target.value);
+                }}
+              />
+            </label>
+            {studios.failed ? (
+              <button type="button" onClick={studios.retry}>
+                Retry studio search
+              </button>
+            ) : !studios.rows ? (
+              <p>Finding studios…</p>
+            ) : !studios.rows.length ? (
+              <p>No matching studios</p>
+            ) : (
+              studios.rows.map((s) => (
+                <button
+                  type="button"
+                  key={s.id}
+                  className={
+                    "surface-card block text-left w-full p-4 " +
+                    (studio?.id === s.id ? "ring-2 ring-brand" : "")
+                  }
+                  aria-pressed={studio?.id === s.id}
+                  onClick={() => {
+                    select(s);
+                    say("");
+                  }}
+                >
+                  <strong>{s.name}</strong> · {priceLabel(s.price)}
+                  <p>{s.location}</p>
+                </button>
+              ))
+            )}
+            {studios.previous && (
+              <button
+                type="button"
+                onClick={() => {
+                  select(undefined);
+                  studios.previous?.();
+                }}
+              >
+                Previous studios
+              </button>
+            )}
+            {studios.next && (
+              <button
+                type="button"
+                onClick={() => {
+                  select(undefined);
+                  studios.next?.();
+                }}
+              >
+                More studios
+              </button>
+            )}
+          </section>
+        )}
         {(Object.keys(labels) as (keyof typeof labels)[])
           .filter(
             (k) =>
-              !d.bookingId || !["date", "time", "venue", "minutes"].includes(k),
+              mode === "external" ||
+              !["date", "time", "venue", "minutes"].includes(k),
           )
           .map((k) => {
             const props = {
@@ -267,8 +399,14 @@ function Create() {
               </label>
             );
           })}
-        <p>Publishing opens registration. Hosts collect any fees separately.</p>
-        <button className={t.btnPrimary}>Publish workshop</button>
+        <p>
+          {mode === "new"
+            ? "Next, choose a time and explicitly request the studio. The workshop stays private until you publish it."
+            : "Publishing opens registration. Hosts collect any fees separately."}
+        </p>
+        <button className={t.btnPrimary}>
+          {mode === "new" ? "Choose studio time" : "Publish workshop"}
+        </button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
     </form>
@@ -345,7 +483,20 @@ function Detail({ id }: { id: string }) {
               payment.
             </p>
           )}
-          {workshops && !w.cancelled && (
+          {w.draft && !w.cancelled && (
+            <div className="surface-card p-4">
+              <p>
+                Private draft saved.{" "}
+                {w.awaitingApproval
+                  ? "Your booking request is with the studio. Return to My workshops after approval."
+                  : "Review the details before publishing."}
+              </p>
+              <button className={t.link} onClick={reload}>
+                Refresh booking status
+              </button>
+            </div>
+          )}
+          {workshops && !w.draft && !w.cancelled && (
             <button
               className="button-secondary"
               onClick={async () => {
@@ -412,7 +563,7 @@ function Detail({ id }: { id: string }) {
               ),
             )
           )}
-          {w.hosting && (
+          {w.hosting && !w.draft && (
             <section className="space-y-3">
               <h2 className="text-xl font-semibold">
                 Participants ({w.going})
