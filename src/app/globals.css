@@ -1235,3 +1235,32 @@ textarea {
 .brand-icon { border-radius: 10px; flex-shrink: 0; }
 
 .site-header nav { flex-shrink: 0; white-space: nowrap; }
+
+.install-trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-brand-soft);
+}
+.install-help {
+  margin: auto;
+  width: min(400px, 92vw);
+  padding: 24px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-card);
+  border-radius: 22px;
+}
+.install-help::backdrop { background: #0009; }
+.install-help h2 { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.install-help p { margin-block: 18px; color: var(--color-text-secondary); }
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 8px 16px;
+  font-size: 14px;
+  text-align: center;
+  background: #ffdfc7;
+  color: #251d1a;
+}
