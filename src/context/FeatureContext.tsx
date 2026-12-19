@@ -9,12 +9,19 @@ import {
 } from "react";
 import { useAuth } from "./AuthContext";
 import { apiRequest } from "@/lib/api/client";
-const Context = createContext({ community: false, refresh: () => {} });
+const Context = createContext({
+  community: false,
+  personalWorkshops: false,
+  workshops: false,
+  refresh: () => {},
+});
 export function FeatureProvider({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
   const identity = isLoading ? "loading" : (user?.id ?? "guest");
   const [snapshot, setSnapshot] = useState<{
     identity: string;
+    personalWorkshops?: boolean;
+    workshops?: boolean;
     enabled: boolean;
   }>();
   const [attempt, setAttempt] = useState(0);
@@ -28,14 +35,19 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
         controller.abort();
       }
     }, 8_000);
-    apiRequest<{ community: { enabled: boolean; revision: number } }>(
-      "/features",
-      { signal: controller.signal },
-    )
+    apiRequest<{
+      workshops?: { enabled: boolean; personal?: boolean; revision: number };
+      community: { enabled: boolean; personal?: boolean; revision: number };
+    }>("/features", { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted)
           setSnapshot({
             identity,
+            personalWorkshops: result?.workshops?.personal === true,
+            workshops:
+              result?.workshops?.enabled === true &&
+              Number.isSafeInteger(result.workshops.revision) &&
+              result.workshops.revision >= 0,
             enabled:
               result?.community?.enabled === true &&
               Number.isSafeInteger(result.community.revision) &&
@@ -64,6 +76,11 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        personalWorkshops:
+          snapshot?.identity === identity &&
+          snapshot.personalWorkshops === true,
+        workshops:
+          snapshot?.identity === identity && snapshot.workshops === true,
         community: snapshot?.identity === identity && snapshot.enabled,
         refresh,
       }}
