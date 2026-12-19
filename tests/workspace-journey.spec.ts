@@ -65,6 +65,7 @@ async function setup(page: Page, role: string) {
   await page.route("http://127.0.0.1:4400/api/v1/**", async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname.replace("/api/v1", "");
+    if (path === "/community/sessions") return route.fulfill({ json: { data: [], total: 0 } });
     if (path === "/features") return route.fulfill({ json: { community: { enabled: true, revision: 1 } } });
     let body: unknown;
     if (request.method() === "GET") reads.push(path);

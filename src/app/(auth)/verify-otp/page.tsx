@@ -209,7 +209,7 @@ function VerifyOTPContent() {
               value={digit}
               onChange={(e) => handleChange(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(i, e)}
-              className={`min-w-0 w-full h-13 ${t.input} border ${t.borderInput} rounded-xl text-white text-xl font-bold text-center outline-none focus:border-brand transition-colors`}
+              className={`min-w-0 w-full h-13 ${t.input} border ${t.borderInput} rounded-xl text-text-primary text-xl font-bold text-center outline-none focus:border-brand transition-colors`}
             />
           ))}
         </div>

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useFeatures } from "@/context/FeatureContext";
 import { SiteHeader } from "@/components/ui/site-header";
+import { useRead } from "@/lib/api/use-read";
 import { apiRequest } from "@/lib/api/client";
 import {
   actions,
@@ -20,7 +21,6 @@ import {
   payload,
   price,
   status,
-  useRead,
   useWorkshop,
   when,
   type Slot,

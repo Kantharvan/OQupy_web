@@ -55,6 +55,7 @@ function StudioDetail() {
               <h1 className="detail-title">{studio.name}</h1>
               <p className="mb-6 text-stone-300">{studio.location}</p>
               <StudioImage studio={studio} large />
+              <a className="booking-jump button-primary" href="#availability">Check availability ↓</a>
               <section className="detail-section">
                 <h2>Room for your next idea</h2>
                 <p>

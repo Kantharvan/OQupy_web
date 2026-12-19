@@ -27,7 +27,7 @@ export const t = {
     "bg-brand-btn hover:bg-brand-hover active:bg-brand-active text-brand-ink transition-colors",
 
   // ── Text ─────────────────────────────────────────────────────
-  textPrimary: "text-white",
+  textPrimary: "text-text-primary",
   textSecondary: "text-text-secondary", // zinc-400
   textMuted: "text-text-muted", // zinc-500
 
@@ -53,15 +53,15 @@ export const t = {
 
   // ── Calendar + time-slot picker (Phase 5b) ──────────────────
   /** react-day-picker root — outer container */
-  calendarRoot: "text-white text-sm",
+  calendarRoot: "text-text-primary text-sm",
   /** react-day-picker month caption ("May 2027") */
-  calendarCaption: "text-sm font-semibold text-white mb-2",
+  calendarCaption: "text-sm font-semibold text-text-primary mb-2",
   /** react-day-picker weekday header row (Mo Tu We ...) */
   calendarHead: "text-xs text-text-muted uppercase",
   /** Base day cell — button styling */
   dayCell: "w-9 h-9 text-sm rounded-lg hover:bg-slot-hover transition-colors",
   /** Selected day */
-  dayCellSelected: "bg-slot-selected text-white hover:bg-slot-selected",
+  dayCellSelected: "bg-slot-selected text-brand-ink hover:bg-slot-selected",
   /** Today's date, when not selected */
   dayCellToday: "text-brand font-semibold",
   /** Fully-booked or blocked day */
@@ -69,10 +69,10 @@ export const t = {
 
   /** Time slot pill — base */
   timeSlot:
-    "h-9 px-3 text-xs rounded-lg bg-slot-idle border border-border-input text-white hover:bg-slot-hover transition-colors",
+    "h-9 px-3 text-xs rounded-lg bg-slot-idle border border-border-input text-text-primary hover:bg-slot-hover transition-colors",
   /** Selected slot */
   timeSlotSelected:
-    "bg-slot-selected border-slot-selected text-white hover:bg-slot-selected",
+    "bg-slot-selected border-slot-selected text-brand-ink hover:bg-slot-selected",
   /** Busy (already booked/blocked) slot */
   timeSlotBusy:
     "bg-slot-busy border-slot-busy text-text-muted cursor-not-allowed opacity-70",

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline · OpenBee</title>
+  <style>
+    body {margin:0;display:grid;place-items:center;min-height:100dvh;background:#fffaf6;color:#251d1a;font:1rem/1.5 system-ui;text-align:center}
+    @media(prefers-color-scheme:dark){body{background:#1d1d1e;color:#fff7e9}}
+    main {max-width:22rem;padding:24px}
+    img {border-radius:24%}
+    h1 {letter-spacing:-.04em;margin-bottom:0}
+    button {margin-top:12px;background:#ff852f;color:#251d1a;border:0;border-radius:16px;font:inherit;font-weight:700;padding:14px 32px}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/bee-192.png" alt="OpenBee" width="80" height="80">
+    <h1>You’re offline</h1>
+    <p>Reconnect to see live availability and your schedule. If you just sent a request, check your schedule before trying again.</p>
+    <button onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

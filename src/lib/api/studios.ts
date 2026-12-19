@@ -92,7 +92,7 @@ export async function updateStudio(name: string, dto: Partial<CreateStudioDto>):
   return apiRequest<Studio>(`/studios/by-name/${encodeURIComponent(name)}`, { method: "PUT", body: dto });
 }
 
-export async function getStudios(query: StudiosQuery = {}): Promise<StudiosResponse> {
+export function studiosPath(query: StudiosQuery = {}) {
   const params = new URLSearchParams();
   if (query.search) params.set("search", query.search);
   if (query.location) params.set("location", query.location);
@@ -103,5 +103,5 @@ export async function getStudios(query: StudiosQuery = {}): Promise<StudiosRespo
   if (query.limit) params.set("limit", String(query.limit));
 
   const qs = params.toString();
-  return apiRequest<StudiosResponse>(`/studios${qs ? `?${qs}` : ""}`);
+  return `/studios${qs ? `?${qs}` : ""}`;
 }

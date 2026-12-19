@@ -41,6 +41,7 @@ async function mockAPI(
   await page.route("http://127.0.0.1:4400/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/v1", "");
+    if (path === "/community/sessions") return route.fulfill({ json: { data: [], total: 0 } });
     if (path === "/features") return route.fulfill({ json: { community: { enabled: true, revision: 1 } } });
     let body: unknown;
     if (path === "/studios")
@@ -530,4 +531,18 @@ test('disabled, malformed or failed feature responses leave studio discovery usa
     await expect(page.getByRole('button', { name: 'Enroll', exact: true })).toHaveCount(0);
   }
   expect(classReads).toBe(0);
+});
+
+test("quick dates use IST across month boundaries and clear a previously selected time",async({page})=>{
+ const api=await mockAPI(page);
+ await page.clock.setFixedTime(new Date("2030-11-29T19:00:00Z"));
+ await page.goto(studioURL);
+ const days=page.getByRole("group",{name:"Quick dates in IST"});
+ await days.getByRole("button",{name:/Today/}).click();
+ await expect(page.getByLabel("Date",{exact:true})).toHaveValue("2030-11-30");
+ await page.getByRole("button",{name:"9:00 AM",exact:true}).click();
+ await days.getByRole("button").nth(1).click();
+ await expect(page.getByLabel("Date",{exact:true})).toHaveValue("2030-12-01");
+ await expect(page.getByRole("button",{name:"9:00 AM",exact:true})).toHaveAttribute("aria-pressed","false");
+ expect(api.bookings).toEqual([]);
 });
