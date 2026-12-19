@@ -34,9 +34,10 @@ export function BookingPanel({
   const [uncertain, setUncertain] = useState(false);
   const params = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
+  const today = studioToday();
   const initialDate = params.get("date") || "";
   const [date, setDate] = useState(
-    /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && initialDate >= studioToday()
+    /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && initialDate >= today
       ? initialDate
       : "",
   );
@@ -58,6 +59,14 @@ export function BookingPanel({
   const [submitted, setSubmitted] = useState(false);
   const [event, setEvent] = useState(workshop?.title ?? "");
   const [isPublic, setIsPublic] = useState(false);
+  function changeDate(value: string) {
+    if (value === date) return;
+    setDate(value);
+    setTime("");
+    setAvailability(null);
+    setError("");
+    setLoading(!!value);
+  }
   const rate = hourlyRate(studio.price);
   const isInstructor = user?.role === "instructor";
   useEffect(() => {
@@ -195,11 +204,10 @@ export function BookingPanel({
       </section>
     );
   return (
-    <aside className="booking-panel" aria-label="Booking">
+    <aside id="availability" className="booking-panel" aria-label="Booking">
       <div className="flex justify-between gap-4 items-start">
         <div>
-          <p className="eyebrow">MAKE ROOM FOR YOUR NEXT SESSION</p>
-          <h2 className="text-2xl font-semibold mt-3">Check availability</h2>
+          <h2 className="text-2xl font-semibold">Check availability</h2>
         </div>
       </div>
       <p className="text-xl font-semibold mt-4">{priceLabel(studio.price)}</p>
@@ -207,21 +215,53 @@ export function BookingPanel({
         Choose your date and time. All times are IST.
       </p>
       <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-        <label className="form-field">
-          Date
-          <input
-            type="date"
-            min={studioToday()}
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              setTime("");
-              setAvailability(null);
-              setError("");
-              setLoading(!!e.target.value);
-            }}
-          />
-        </label>
+        <div>
+          <div
+            role="group"
+            aria-label="Quick dates in IST"
+            className="booking-days"
+          >
+            {[0, 1, 2, 3].map((offset) => {
+              const day = new Date(today + "T00:00:00Z");
+              day.setUTCDate(day.getUTCDate() + offset);
+              const value = day.toISOString().slice(0, 10);
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={date === value}
+                  className={
+                    date === value ? "choice choice-selected" : "choice"
+                  }
+                  onClick={() => changeDate(value)}
+                >
+                  {offset === 0
+                    ? "Today"
+                    : day.toLocaleDateString("en-IN", {
+                        timeZone: "UTC",
+                        weekday: "short",
+                      })}
+                  <b>
+                    {day.toLocaleDateString("en-IN", {
+                      timeZone: "UTC",
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </b>
+                </button>
+              );
+            })}
+          </div>
+          <label className="form-field">
+            Date
+            <input
+              type="date"
+              min={today}
+              value={date}
+              onChange={(e) => changeDate(e.target.value)}
+            />
+          </label>
+        </div>
         <label className="form-field">
           Session length (hours)
           <input

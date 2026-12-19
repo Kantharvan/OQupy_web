@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
   draft?: boolean;
@@ -31,10 +32,6 @@ export type Seat = {
   joinedAt: string;
   student: { name: string; email: string | null };
 };
-export type Transport = <T>(
-  path: string,
-  options?: { method?: "POST" | "PATCH"; body?: unknown; signal?: AbortSignal },
-) => Promise<T>;
 export const blank = {
   title: "",
   category: "",
@@ -169,29 +166,6 @@ export function options(w: Workshop, enabled: boolean): ActionName[] {
     ];
   if (w.joined) return ["leave"];
   return enabled && w.open && w.going < w.capacity ? ["join"] : [];
-}
-export function useRead<T>(request: Transport, path: string, revision = 0) {
-  const [result, set] = useState<{
-    path: string;
-    revision: number;
-    data?: T;
-    failed?: boolean;
-  }>();
-  useEffect(() => {
-    if (!path) return;
-    const c = new AbortController();
-    request<T>(path, { signal: c.signal })
-      .then((data) => {
-        if (!c.signal.aborted) set({ path, revision, data });
-      })
-      .catch(() => {
-        if (!c.signal.aborted) set({ path, revision, failed: true });
-      });
-    return () => c.abort();
-  }, [request, path, revision]);
-  return result?.path === path && result.revision === revision
-    ? result
-    : { data: undefined, failed: false };
 }
 export function useWorkshop(request: Transport, id: string) {
   const [revision, refresh] = useState(0);

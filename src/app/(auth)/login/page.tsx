@@ -81,7 +81,7 @@ function LoginContent() {
     <AuthShell
       title="A space is waiting for you"
       description={
-        next
+        next?.startsWith("/studios/")
           ? "Sign in to continue your booking. Your selected time will be checked again."
           : "Sign in to book spaces and manage your sessions."
       }
@@ -149,8 +149,8 @@ function LoginContent() {
           </div>
         </>
       )}
-      <Link href={next || "/studios"} className="back-link mt-6">
-        ← {next ? "Back to your studio" : "Explore studios first"}
+      <Link href={next && !next.startsWith("/dashboard") ? next : "/studios"} className="back-link mt-6">
+        ← {next?.startsWith("/studios/") ? "Back to your studio" : next ? "Go back" : "Explore studios first"}
       </Link>
     </AuthShell>
   );

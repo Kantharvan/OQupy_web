@@ -49,7 +49,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
-      <body className="min-h-full flex flex-col bg-bg-page text-white antialiased">
+      <body className="min-h-full flex flex-col bg-bg-page text-text-primary antialiased">
         <AppInstall>
           <GoogleProvider>
             <AuthProvider>
