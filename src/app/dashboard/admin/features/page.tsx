@@ -20,20 +20,26 @@ const labels: Record<Mode, string> = {
   testers: "Test accounts only",
   everyone: "Everyone",
 };
+const featureNames: Record<string, string> = {
+  community: "Community",
+  workshops: "Workshops",
+  workshop_payments: "Workshop payments",
+  paid_workshop_hosting: "Paid hosting",
+};
 export default function FeaturePage() {
   const { user } = useAuth();
   const [feature, select] = useState("community");
   return user?.role === "admin" ? (
     <>
-      <div className="flex gap-4 mb-4">
-        {["community", "workshops"].map((k) => (
+      <div className="flex flex-wrap gap-2 mb-4">
+        {Object.keys(featureNames).map((k) => (
           <button
             key={k}
             className={feature === k ? t.btnPrimary : "button-secondary"}
             aria-pressed={feature === k}
             onClick={() => select(k)}
           >
-            {k === "community" ? "Community" : "Workshops"}
+            {featureNames[k]}
           </button>
         ))}
       </div>
@@ -44,7 +50,7 @@ export default function FeaturePage() {
   );
 }
 function Controls({ feature }: { feature: string }) {
-  const name = feature === "community" ? "Community" : "Workshops";
+  const name = featureNames[feature];
   const features = useFeatures();
   const [saved, setSaved] = useState<Setting>();
   const [mode, setMode] = useState<Mode>("off");
@@ -130,9 +136,13 @@ function Controls({ feature }: { feature: string }) {
       >
         <h2 className="text-xl font-semibold">{name}</h2>
         <p>
-          {"community" === feature
-            ? "Discover sessions, view hosts and join new sessions."
-            : "Publish, share and register for workshops. Existing participants keep access when off."}
+          {feature === "paid_workshop_hosting"
+            ? "Only the single server-configured host can publish paid workshops, even with Everyone selected. Workshops and test payments must also be enabled."
+            : feature === "workshop_payments"
+              ? "Razorpay test checkout only. Turning off blocks new checkout. Existing links may settle and refunds remain available."
+              : "community" === feature
+                ? "Discover sessions, view hosts and join new sessions."
+                : "Publish, share and register for workshops. Existing participants keep access when off."}
         </p>
         <fieldset disabled={!saved || busy || review} className="space-y-4">
           <label className="block">

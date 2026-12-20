@@ -11,6 +11,8 @@ import { useAuth } from "./AuthContext";
 import { apiRequest } from "@/lib/api/client";
 const Context = createContext({
   community: false,
+  payments: false,
+  paidHosting: false,
   personalWorkshops: false,
   workshops: false,
   refresh: () => {},
@@ -20,6 +22,8 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   const identity = isLoading ? "loading" : (user?.id ?? "guest");
   const [snapshot, setSnapshot] = useState<{
     identity: string;
+    payments?: boolean;
+    paidHosting?: boolean;
     personalWorkshops?: boolean;
     workshops?: boolean;
     enabled: boolean;
@@ -36,13 +40,29 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       }
     }, 8_000);
     apiRequest<{
-      workshops?: { enabled: boolean; personal?: boolean; revision: number };
-      community: { enabled: boolean; personal?: boolean; revision: number };
+      workshops?: {
+        enabled: boolean;
+        personal?: boolean;
+        payments?: boolean;
+        paidHosting?: boolean;
+        revision: number;
+      };
+      community: {
+        enabled: boolean;
+        personal?: boolean;
+        payments?: boolean;
+        paidHosting?: boolean;
+        revision: number;
+      };
     }>("/features", { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted)
           setSnapshot({
             identity,
+            payments: result?.workshops?.payments === true,
+            paidHosting:
+              result?.workshops?.paidHosting === true &&
+              result?.workshops?.payments === true,
             personalWorkshops: result?.workshops?.personal === true,
             workshops:
               result?.workshops?.enabled === true &&
@@ -76,6 +96,14 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        payments:
+          snapshot?.identity === identity &&
+          snapshot.workshops === true &&
+          snapshot.payments === true,
+        paidHosting:
+          snapshot?.identity === identity &&
+          snapshot.workshops === true &&
+          snapshot.paidHosting === true,
         personalWorkshops:
           snapshot?.identity === identity &&
           snapshot.personalWorkshops === true,

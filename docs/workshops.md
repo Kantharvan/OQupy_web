@@ -1,6 +1,6 @@
 # Workshop pilot
 
-Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. No payment, verification, refund, attendance or reminder is processed.
+Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. Free registration works independently of the optional Razorpay test pilot below. No live payments, attendance or reminders are processed.
 
 ## Rollout
 
@@ -29,3 +29,29 @@ Explore workshops from /studios or open /workshops from the workspace. Invite li
 - **External venue** takes an address and IST time without creating a studio reservation.
 
 Apply migration 202612160002_workshop_drafts along with the workshop tables. POST /workshops/request takes the workshop fields plus studioId, dateTime and durationHours. It returns the private draft ID and booking. PATCH /workshops/:id with action publish checks host ownership, the feature setting, venue eligibility, future time and confirmed booking again. Drafts are private, including after approval. The host can resume on either client after submission. Unsaved form edits before sending stay on the current screen.
+
+## Razorpay test pilot
+
+Only free workshops use ordinary registration. The new paid path is a sandbox. A test seat is not proof of funds. Do not invite real customers to pay here. Existing positive-fee workshops have no verified test marker. They retain their records and withdrawal access but cannot accept new registrations or reopen. Create a fresh sandbox workshop for testing.
+
+### Enable a private rehearsal
+
+1. Apply the additive API migration `202612200001_workshop_test_payments`. Both new switches start Off. Release compatible clients before enabling either. Older clients cannot bypass checkout through the join action.
+2. In the test backend only, set `PAID_WORKSHOP_HOST_ID` to the founder's **one exact OpenBee user UUID**. Use an active instructor or studio owner account. An admin login alone cannot host. Never use a phone, email, list, or role in this setting. Keep this ID stable while refunds are pending.
+3. Set `RAZORPAY_TEST_KEY_ID` (must begin with `rzp_test_`), `RAZORPAY_TEST_KEY_SECRET` and a distinct `RAZORPAY_TEST_WEBHOOK_SECRET` in backend secrets. No keys belong in client environments. In Razorpay test mode, subscribe to `payment_link.paid` at the HTTPS API origin plus `/api/v1/workshops/razorpay/webhook` with the same webhook secret. Verify the configured account supports Standard Payment Links.
+4. In the web admin feature controls, choose Test accounts only for Workshops and Workshop payments. Include the founder and each test student in both. Set Paid hosting to Test accounts only with just the founder. Even Everyone cannot broaden the configured host. Community is independent. Review and confirm each switch.
+5. As the founder publish a ₹499 workshop, then as a tester review and confirm, open hosted checkout, use only Razorpay test instruments and return to the workshop. Check payment status. Compare the verified registration and host payment reference to the Razorpay test dashboard. Confirm a test refund, verify the seat release, and check until processed. Repeat on a physical iPhone and Android device. Automated tests substitute the provider.
+6. Turn off Workshop payments to stop new checkouts. Paid hosting also gates new fee workshops, publication, reopening and checkout. Existing links can settle until expiry. Preserve the webhook, keys and host access to reconcile open attempts and refunds. Stop future new links before removing secrets.
+
+### Checkout rules
+
+- The server derives paise from the stored whole INR fee. A positive fee requires `testPayment: true` on creation or studio request. Studio rentals, their approval, and free registration are independent.
+- A hold lasts 30 minutes and new checkouts close 30 minutes before the start. Reopening checkout resumes the same active attempt. The server serializes capacity decisions on the workshop row and excludes expired holds. An ambiguous create is looked up by unique reference. An unresolved hold may occupy a seat until expiry.
+- Only a server lookup of a matching, fully captured INR link grants a seat. The webhook verifies the original request bytes and triggers the same lookup as the authenticated check button. Browser return never counts as success. If payment arrives after expiry or cancellation, review it with the host. No extra seat is created.
+- Hosts see payment status and reference separately from the confirmed roster. Withdrawal or cancellation requires manual host refund handling. If a linked venue booking is cancelled, review all its payments as well. Confirming a full refund releases the seat immediately. Retry an uncertain refund with the same payment action. A processed refund is final. For a provider-declared failed refund, inspect the test dashboard before further action. No payouts, commissions, live keys or automatic refund promises.
+
+### API
+
+Under `/api/v1/workshops/:id/payments`, GET returns personal attempts or the host ledger. POST with `{"confirm":true}` creates or resumes checkout. POST `/:attemptId/check` verifies the signed-in participant's attempt. POST `/:attemptId/refund` with the same explicit confirmation starts or checks a full host refund. Checkout URLs are private. Never log or share them. Payment history is retained, and deleting associated accounts or workshops requires a separate retention decision.
+
+Provider references include [Standard Payment Links](https://razorpay.com/docs/api/payments/payment-links/create-standard/), [link verification](https://razorpay.com/docs/api/payments/payment-links/fetch-id-standard/), [webhook signatures](https://razorpay.com/docs/webhooks/validate-test/) and [idempotent refunds](https://razorpay.com/docs/api/refunds/create-normal/).

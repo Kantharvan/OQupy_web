@@ -1,4 +1,5 @@
 "use client";
+import { usePayments } from "@/lib/workshop-payments";
 import { BookingPanel } from "@/components/booking/booking-panel";
 import type { Studio } from "@/lib/api/studios";
 import { priceLabel } from "@/lib/booking/price";
@@ -124,7 +125,8 @@ function Cards({ title, rows }: { title: string; rows: Workshop[] }) {
           <p className={t.brandText}>{when(w.startsAt)}</p>
           <h3 className="text-2xl font-semibold">{w.title} ↗</h3>
           <p>
-            {w.venue} · {price(w.fee)}
+            {w.venue} · {w.testPayment ? "Test · " : ""}
+            {price(w.fee)}
           </p>
           <p>
             {w.hosting ? "Hosting · " : ""}
@@ -155,6 +157,7 @@ async function resize(file: File) {
   }
 }
 function Create() {
+  const { paidHosting } = useFeatures();
   const { user } = useAuth();
   const [mode, choose] = useState("external");
   const [studio, select] = useState<Studio>();
@@ -171,6 +174,8 @@ function Create() {
     if (lock.current) return;
     let body;
     try {
+      if (!paidHosting && Number(d.fee) > 0)
+        throw Error("Paid hosting unavailable. Reset the fee to zero.");
       body = payload(d, mode === "new");
       if (mode === "new") {
         if (!studio) throw Error("Choose a studio.");
@@ -362,7 +367,14 @@ function Create() {
             )}
           </section>
         )}
+        {paidHosting && (
+          <p>
+            A fee above ₹0 requires Razorpay test checkout. No real money will
+            be collected.
+          </p>
+        )}
         {(Object.keys(labels) as (keyof typeof labels)[])
+          .filter((k) => k !== "fee" || paidHosting || Number(d.fee) > 0)
           .filter(
             (k) =>
               mode === "external" ||
@@ -402,7 +414,7 @@ function Create() {
         <p>
           {mode === "new"
             ? "Next, choose a time and explicitly request the studio. The workshop stays private until you publish it."
-            : "Publishing opens registration. Hosts collect any fees separately."}
+            : "Publishing opens registration."}
         </p>
         <button className={t.btnPrimary}>
           {mode === "new" ? "Choose studio time" : "Publish workshop"}
@@ -472,17 +484,13 @@ function Detail({ id }: { id: string }) {
             </strong>
             <p>{w.venue}</p>
             <p>
+              {w.testPayment ? "Test · " : ""}
               {price(w.fee)} · {w.going}/{w.capacity} registered
             </p>
             <p className={t.brandText}>{status(w)}</p>
           </div>
           <p className="whitespace-pre-wrap">{w.description}</p>
-          {w.fee > 0 && (
-            <p>
-              Arrange payment with the host. Registration does not collect
-              payment.
-            </p>
-          )}
+          {w.fee > 0 && <Payments w={w} reload={reload} />}
           {w.draft && !w.cancelled && (
             <div className="surface-card p-4">
               <p>
@@ -519,6 +527,9 @@ function Detail({ id }: { id: string }) {
               </p>
               {review === "join" && (
                 <p>The host will see your name and email if available.</p>
+              )}
+              {w.testPayment && (review === "leave" || review === "cancel") && (
+                <p>The host must process any test refunds separately.</p>
               )}
               {review === "cancel" && (
                 <p>This cannot be undone. Studio bookings remain separate.</p>
@@ -583,5 +594,60 @@ function Detail({ id }: { id: string }) {
         </>
       )}
     </>
+  );
+}
+
+function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
+  const { user } = useAuth();
+  const { payments } = useFeatures();
+  const panel = usePayments(w, apiRequest, !!user?.role, payments, reload);
+  return (
+    <section aria-label="Test payments" className="surface-card p-4 space-y-3">
+      {panel.notes.map((note, i) => (
+        <p
+          className={i === 0 ? "font-bold text-brand-soft" : "text-sm"}
+          key={i}
+        >
+          {note}
+        </p>
+      ))}
+      {panel.message && <p role="status">{panel.message}</p>}
+      {panel.login && (
+        <Link
+          className="button-primary w-full"
+          href={
+            (user ? "/onboarding" : "/login") +
+            "?next=" +
+            encodeURIComponent("/workshops/" + w.id)
+          }
+        >
+          {user ? "Complete profile" : "Sign in"} to register
+        </Link>
+      )}
+      {panel.url && (
+        <a
+          href={panel.url}
+          className="button-primary w-full"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open Razorpay test checkout ↗
+        </a>
+      )}
+      {panel.choices.map((c) => (
+        <button
+          type="button"
+          key={c.label}
+          className={
+            (c.secondary ? "button-secondary" : "button-primary") +
+            " w-full break-all"
+          }
+          disabled={panel.busy}
+          onClick={() => panel.trigger(c)}
+        >
+          {c.label}
+        </button>
+      ))}
+    </section>
   );
 }
