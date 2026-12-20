@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
+  testPayment?: boolean;
+  held?: number;
   draft?: boolean;
   awaitingApproval?: boolean;
   id: string;
@@ -73,6 +75,7 @@ export function status(w: Workshop) {
   if (w.draft && !w.cancelled && Date.parse(w.startsAt) > Date.now())
     return w.awaitingApproval ? "Awaiting studio approval" : "Ready to publish";
 
+  const remaining = w.capacity - w.going - (w.held ?? 0);
   return w.cancelled
     ? "Cancelled"
     : Date.parse(w.startsAt) <= Date.now()
@@ -83,7 +86,9 @@ export function status(w: Workshop) {
           ? "Registration closed"
           : w.going >= w.capacity
             ? "Full"
-            : w.capacity - w.going + " spots left";
+            : remaining <= 0
+              ? "All remaining seats held"
+              : remaining + " spots left";
 }
 export const price = (fee: number) =>
   fee ? "₹" + fee + " per person" : "Free";
@@ -121,6 +126,7 @@ export function payload(d: Draft, newStudio = false) {
   )
     throw Error("Enter a whole rupee fee up to ₹100,000 and 1–500 seats.");
   const base = {
+    ...(fee > 0 ? { testPayment: true } : {}),
     title,
     category,
     level,
@@ -165,6 +171,7 @@ export function options(w: Workshop, enabled: boolean): ActionName[] {
       "cancel",
     ];
   if (w.joined) return ["leave"];
+  if (w.fee > 0) return [];
   return enabled && w.open && w.going < w.capacity ? ["join"] : [];
 }
 export function useWorkshop(request: Transport, id: string) {

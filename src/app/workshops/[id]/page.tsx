@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props) {
       new Date(w.startsAt).toLocaleString("en-IN", {
         timeZone: "Asia/Kolkata",
       }) + " IST",
-      w.fee ? "₹" + w.fee : "Free",
+      w.fee ? (w.testPayment ? "Test · " : "") + "₹" + w.fee : "Free",
     ].join(" · ");
   return {
     title,
