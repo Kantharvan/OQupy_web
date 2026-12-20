@@ -9,6 +9,11 @@ async function setup(page: Page, role = "student", enabled = true) {
     open: true,
     fail: false,
     full: false,
+    paid: false,
+    payments: false,
+    paidHosting: false,
+    payState: "",
+    unsafe: false,
     publication: {},
   };
   if (role)
@@ -35,15 +40,54 @@ async function setup(page: Page, role = "student", enabled = true) {
       if (path === "/features")
         return send({
           community: { enabled: false, revision: 1 },
-          workshops: { enabled, revision: 2 },
+          workshops: {
+            enabled,
+            revision: 2,
+            payments: state.payments,
+            paidHosting: state.paidHosting,
+          },
         });
+      if (path.startsWith("/workshops/" + id + "/payments")) {
+        const row = () => ({
+          id: "attempt",
+          name: "Member",
+          state: state.payState,
+          amount: 49900,
+          reference: "pay_example",
+          expiresAt: "2035-01-01T00:00:00Z",
+        });
+        if (route.request().method() === "GET")
+          return send(state.payState ? [row()] : []);
+        expect(route.request().postDataJSON()).toEqual({ confirm: true });
+        if (path.endsWith("/check")) {
+          state.writes.push("check");
+          if (state.fail) return send({}, 503);
+          state.joined = true;
+          state.payState = "paid";
+          return send(row());
+        }
+        if (path.endsWith("/refund")) {
+          state.writes.push("refund");
+          state.payState = "refunded";
+          return send(row());
+        }
+        state.payState = "pending";
+        state.writes.push("start");
+        return send({
+          ...row(),
+          url: state.unsafe
+            ? "https://rzp.io.evil.example/test"
+            : "https://rzp.io/i/fixture",
+        });
+      }
       const item = {
         id,
         title: "Jazz basics",
         category: "Dance",
         level: "Beginner",
         description: "Bring water",
-        fee: 400,
+        fee: state.paid ? 499 : 0,
+        testPayment: state.paid,
         capacity: 8,
         going: state.full ? 8 : 1,
         host: "Host",
@@ -102,7 +146,6 @@ const click = (p: Page, name: string) =>
 test("register, review, withdraw and never collect money", async ({ page }) => {
   const state = await setup(page);
   await page.goto(detail);
-  await expect(page.getByText(/Arrange payment/)).toBeVisible();
   await click(page, "Register");
   await click(page, "Go back");
   expect(state.writes).toEqual([]);
@@ -369,4 +412,81 @@ test("reserve privately, resume after approval, publish only on explicit confirm
   await click(page, "Confirm publish workshop");
   await expect(page.getByText(/Workshop published/)).toBeVisible();
   expect(state.writes).toEqual(["request", "publish"]);
+});
+
+test("paid workshop cannot bypass checkout and a return alone cannot register", async ({
+  page,
+}, info) => {
+  const state = await setup(page);
+  state.paid = true;
+  state.payments = true;
+  await page.goto(detail);
+  await expect(
+    page.getByRole("button", { name: "Register", exact: true }),
+  ).toHaveCount(0);
+  await click(page, "Review test payment · ₹499");
+  expect(state.writes).toEqual([]);
+  await click(page, "Go back");
+  await click(page, "Review test payment · ₹499");
+  await click(page, "Confirm test payment · ₹499");
+  await expect(page.getByText(/Open Razorpay test checkout/)).toBeVisible();
+  await page.getByText(/Open Razorpay test checkout/).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("test-checkout.png") });
+  expect(state.writes).toEqual(["start"]);
+  await page.reload();
+  await expect(page.getByText("Resume test checkout")).toBeVisible();
+  state.fail = true;
+  await click(page, "Check payment status");
+  await expect(page.getByText(/Couldn’t confirm/)).toBeVisible();
+  await expect(page.getByText("Registered", { exact: true })).toHaveCount(0);
+  state.fail = false;
+  await click(page, "Check payment status");
+  await expect(page.getByText(/Test payment verified/)).toBeVisible();
+  expect(state.writes).toEqual(["start", "check", "check"]);
+});
+test("disabled checkout fails closed and rejects lookalike checkout origins", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.paid = true;
+  await page.goto(detail);
+  await expect(page.getByText(/New test payments are paused/)).toBeVisible();
+  await expect(page.getByText("Register", { exact: true })).toHaveCount(0);
+  state.payments = true;
+  state.unsafe = true;
+  await page.reload();
+  await click(page, "Review test payment · ₹499");
+  await click(page, "Confirm test payment · ₹499");
+  await expect(page.getByText(/Couldn’t confirm/)).toBeVisible();
+  await expect(page.getByText(/Open Razorpay/)).toHaveCount(0);
+});
+test("only the enabled hosting capability exposes fee entry", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  state.payments = true;
+  await page.goto("/workshops");
+  await click(page, "Host a workshop");
+  await expect(page.getByLabel("Workshop title")).toBeVisible();
+  await expect(page.getByLabel(/Fee per person/)).toHaveCount(0);
+  state.paidHosting = true;
+  await page.goto("/workshops");
+  await click(page, "Host a workshop");
+  await expect(page.getByLabel(/Fee per person/)).toBeVisible();
+  await expect(page.getByText(/No real money will be collected/)).toBeVisible();
+});
+test("host refund requires confirmation and remains possible with checkout paused", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  state.paid = true;
+  state.payState = "paid";
+  await page.goto(detail);
+  await click(page, "Refund · Member · pay_example");
+  await click(page, "Go back");
+  expect(state.writes).toEqual([]);
+  await click(page, "Refund · Member · pay_example");
+  await click(page, "Confirm test refund");
+  await expect(page.getByText(/Test refund processed/)).toBeVisible();
+  expect(state.writes).toEqual(["refund"]);
 });

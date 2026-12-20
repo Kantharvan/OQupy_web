@@ -176,3 +176,30 @@ test("workshop release controls save without touching Community", async ({page})
  await expect(page.getByText('Current: Everyone · Revision 1')).toBeVisible();
  expect(state.writes).toBe(0);
 });
+
+for (const [label, key] of [
+  ["Paid hosting", "paid_workshop_hosting"],
+  ["Workshop payments", "workshop_payments"],
+]) {
+  test(label + " changes only its own switch after confirmation", async ({ page }) => {
+    const state = await setup(page);
+    let writes = 0;
+    await page.route("**/admin/features/" + key, (route) => {
+      if (route.request().method() === "PATCH") {
+        expect(route.request().postDataJSON()).toEqual({
+          mode: "everyone", testerIds: [], expectedRevision: 0,
+        });
+        writes++;
+      }
+      return route.fulfill({json: {mode: writes ? "everyone" : "off",testerIds: [],revision: writes}});
+    });
+    await page.goto("/dashboard/admin/features");
+    await page.getByRole("button", {name: label, exact: true}).click();
+    await page.getByLabel("Available to").selectOption("everyone");
+    await page.getByRole("button", {name: "Review change"}).click();
+    expect(writes).toBe(0);
+    await page.getByRole("button", {name:"Confirm release change"}).click();
+    await expect(page.getByText("Current: Everyone · Revision 1")).toBeVisible();
+    expect(state.writes).toBe(0);
+  });
+}
