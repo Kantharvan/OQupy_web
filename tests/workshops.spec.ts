@@ -9,6 +9,7 @@ async function setup(page: Page, role = "student", enabled = true) {
     open: true,
     fail: false,
     full: false,
+    publicLink: false,
     paid: false,
     payments: false,
     paidHosting: false,
@@ -85,6 +86,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         });
       }
       const item = {
+        publicLink: state.publicLink,
         id,
         title: "Jazz basics",
         category: "Dance",
@@ -228,7 +230,7 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
 test("public invite keeps the exact workshop through sign-in", async ({
   page,
 }) => {
-  await setup(page, "");
+  (await setup(page, "")).publicLink = true;
   await page.goto(detail);
   const link = page.getByRole("link", { name: "Sign in to register" });
   await expect(link).toHaveAttribute(
@@ -495,7 +497,9 @@ test("host refund requires confirmation and remains possible with checkout pause
   expect(state.writes).toEqual(["refund"]);
 });
 
-test("an uncertain refund shows recovery advice and a confirmed retry", async ({ page }) => {
+test("an uncertain refund shows recovery advice and a confirmed retry", async ({
+  page,
+}) => {
   const state = await setup(page, "instructor");
   state.paid = true;
   state.payState = "paid";
@@ -514,4 +518,70 @@ test("an uncertain refund shows recovery advice and a confirmed retry", async ({
   await click(page, "Confirm test refund");
   await expect(page.getByText(/Test refund processed/)).toBeVisible();
   expect(state.writes).toEqual(["refund", "refund"]);
+});
+
+test("guest invite works with tester-only registration and shares a clean URL", async ({
+  page,
+}, info) => {
+  const state = await setup(page, "", false);
+  state.paid = state.publicLink = true;
+  const sensitive: string[] = [];
+  page.on("request", (r) => {
+    if (/\/(payments|roster)/.test(r.url())) sensitive.push(r.url());
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", {
+      value: async (data: ShareData) => {
+        document.body.dataset.shared = data.url;
+      },
+    });
+  });
+  await page.goto(detail + "?campaign=sample#private");
+  await expect(page.getByText("Community Hall")).toBeVisible();
+  await expect(page.getByText(/Test · ₹499 per person/)).toBeVisible();
+  await expect(page.getByText(/No real money/)).toBeVisible();
+  const login = page.getByRole("link", { name: "Sign in to register" });
+  await expect(login).toHaveAttribute(
+    "href",
+    "/login?next=" + encodeURIComponent(detail),
+  );
+  await expect(page.getByRole("navigation", {name: "App navigation"})).toHaveCount(0);
+  await expect(page.getByRole("link", {name: "Sign in",exact:true})).toHaveAttribute("href", "/login?next=" + encodeURIComponent(detail));
+  await click(page, "Share workshop ↗");
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-shared",
+    new URL(detail, page.url()).href,
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: info.outputPath("guest.png"), fullPage: true });
+  await login.click();
+  await expect(page.getByText("Join the workshop")).toBeVisible();
+  expect(sensitive).toEqual([]);
+  expect(state.writes).toEqual([]);
+});
+
+test("full public workshops stay readable and never prompt for checkout", async ({
+  page,
+}) => {
+  const state = await setup(page, "", false);
+  state.full = state.publicLink = state.paid = true;
+  await page.goto(detail);
+  await expect(page.getByText("Full", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Sign in to register" }),
+  ).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("hosts cannot advertise restricted links", async ({ page }) => {
+  await setup(page, "instructor");
+  await page.goto(detail);
+  await expect(page.getByText(/Public sharing is off/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Copy workshop link|Share workshop/ }),
+  ).toHaveCount(0);
 });

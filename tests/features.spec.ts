@@ -178,6 +178,7 @@ test("workshop release controls save without touching Community", async ({page})
 });
 
 for (const [label, key] of [
+  ["Public workshop links", "public_workshop_links"],
   ["Paid hosting", "paid_workshop_hosting"],
   ["Workshop payments", "workshop_payments"],
 ]) {

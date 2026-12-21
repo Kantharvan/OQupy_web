@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
+  publicLink?: boolean;
   testPayment?: boolean;
   held?: number;
   draft?: boolean;

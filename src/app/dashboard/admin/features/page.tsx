@@ -23,6 +23,7 @@ const labels: Record<Mode, string> = {
 const featureNames: Record<string, string> = {
   community: "Community",
   workshops: "Workshops",
+  public_workshop_links: "Public workshop links",
   workshop_payments: "Workshop payments",
   paid_workshop_hosting: "Paid hosting",
 };
@@ -136,13 +137,15 @@ function Controls({ feature }: { feature: string }) {
       >
         <h2 className="text-xl font-semibold">{name}</h2>
         <p>
-          {feature === "paid_workshop_hosting"
-            ? "Only the single server-configured host can publish paid workshops, even with Everyone selected. Workshops and test payments must also be enabled."
-            : feature === "workshop_payments"
-              ? "Razorpay test checkout only. Turning off blocks new checkout. Existing links may settle and refunds remain available."
-              : "community" === feature
-                ? "Discover sessions, view hosts and join new sessions."
-                : "Publish, share and register for workshops. Existing participants keep access when off."}
+          {feature === "public_workshop_links"
+            ? "Everyone lets anyone with a link see all upcoming published workshops, including posters and full venue addresses. Test accounts only requires sign-in. Workshops must be on. Registration and payments keep their own limits."
+            : feature === "paid_workshop_hosting"
+              ? "Only the single server-configured host can publish paid workshops, even with Everyone selected. Workshops and test payments must also be enabled."
+              : feature === "workshop_payments"
+                ? "Razorpay test checkout only. Turning off blocks new checkout. Existing links may settle and refunds remain available."
+                : "community" === feature
+                  ? "Discover sessions, view hosts and join new sessions."
+                  : "Publish, share and register for workshops. Existing participants keep access when off."}
         </p>
         <fieldset disabled={!saved || busy || review} className="space-y-4">
           <label className="block">

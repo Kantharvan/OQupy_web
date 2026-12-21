@@ -39,17 +39,31 @@ export function WorkshopLink({ personal = false }: { personal?: boolean }) {
     </Link>
   ) : null;
 }
-export function WorkshopPage({ id }: { id?: string }) {
+export function WorkshopPage({
+  id,
+  invite,
+}: {
+  id?: string;
+  invite?: Workshop | null;
+}) {
   const { user, isLoading } = useAuth();
   const { workshops } = useFeatures();
   return (
     <>
-      <SiteHeader />
+      <SiteHeader hideTabs={!!id && !user} />
       <main
-        className="mx-auto w-full max-w-2xl p-5 pb-24 space-y-5 break-words"
+        className="mx-auto w-full max-w-2xl p-5 pb-10 space-y-5 break-words"
         key={(user?.id ?? "guest") + String(workshops) + (id ?? "")}
       >
-        {isLoading ? <p>Loading…</p> : id ? <Detail id={id} /> : <Browse />}
+        {invite && !user ? (
+          <Invite w={invite} />
+        ) : isLoading ? (
+          <p>Loading…</p>
+        ) : id ? (
+          <Detail id={id} />
+        ) : (
+          <Browse />
+        )}
       </main>
     </>
   );
@@ -450,18 +464,22 @@ function Detail({ id }: { id: string }) {
     confirm,
     reload,
   } = useWorkshop(apiRequest, id);
-  const [copy, setCopy] = useState("");
+
   const next = encodeURIComponent("/workshops/" + id);
+  if (w && !user && w.publicLink) return <Invite w={w} />;
   return (
     <>
       <Link href="/workshops" className={t.link}>
         ← Workshops
       </Link>
       {message && <p role="status">{message}</p>}
-      {!w ? (
-        failed ? (
+      {!w || !user ? (
+        failed || !!w ? (
           <>
-            <p>Workshop unavailable or restricted.</p>
+            <p>
+              This invite may be private, expired or unavailable. Try the
+              account you were invited with.
+            </p>
             {!user && <Link href={"/login?next=" + next}>Sign in</Link>}
             <button className="button-secondary" onClick={reload}>
               Retry
@@ -504,22 +522,23 @@ function Detail({ id }: { id: string }) {
               </button>
             </div>
           )}
-          {workshops && !w.draft && !w.cancelled && (
-            <button
-              className="button-secondary"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(location.href);
-                  setCopy("Link copied");
-                } catch {
-                  setCopy(location.href);
-                }
-              }}
-            >
-              Copy workshop link
-            </button>
+          {w.publicLink ? (
+            <ShareInvite w={w} />
+          ) : (
+            w.hosting &&
+            !w.draft &&
+            !w.cancelled && (
+              <p className="text-sm text-text-secondary">
+                Public sharing is off. Only eligible accounts can view this
+                workshop.
+              </p>
+            )
           )}
-          <p>{copy}</p>
+          {user?.role && !workshops && !w.hosting && !w.joined && w.open && (
+            <p role="status">
+              Registration isn’t available for this account yet.
+            </p>
+          )}
           {review ? (
             <div className="surface-card p-4 space-y-3">
               <p>
@@ -649,5 +668,127 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
         </button>
       ))}
     </section>
+  );
+}
+
+function ShareInvite({ w }: { w: Workshop }) {
+  const [notice, setNotice] = useState("");
+  async function share(native: boolean) {
+    const url = new URL("/workshops/" + w.id, window.location.origin).href;
+    if (native && navigator.share) {
+      try {
+        await navigator.share({
+          title: w.title,
+          text: w.title + " · " + when(w.startsAt),
+          url,
+        });
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Link copied");
+    } catch {
+      setNotice(url);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-4">
+        <button className="button-secondary" onClick={() => void share(true)}>
+          Share workshop ↗
+        </button>
+        <button className={t.link} onClick={() => void share(false)}>
+          Copy workshop link
+        </button>
+      </div>
+      {notice && (
+        <p role="status" className="select-all text-sm">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Invite({ w }: { w: Workshop }) {
+  const path = "/workshops/" + w.id;
+  const [now] = useState(() => Date.now());
+  const available =
+    w.open &&
+    !w.cancelled &&
+    !w.draft &&
+    w.going + (w.held ?? 0) < w.capacity &&
+    (w.fee === 0 ||
+      (w.testPayment && Date.parse(w.startsAt) - now > 30 * 60000));
+  return (
+    <article className="space-y-5">
+      {w.poster && <Poster data={w.poster} />}
+      <header className="space-y-3">
+        <div className="flex flex-wrap gap-2 text-sm font-semibold">
+          <span className="rounded-full bg-brand px-3 py-1 text-brand-ink">
+            {w.category}
+          </span>
+          <span className="rounded-full bg-bg-card px-3 py-1 border border-border">
+            {w.level}
+          </span>
+        </div>
+        <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-balance">
+          {w.title}
+        </h1>
+        <p className="text-text-secondary">
+          Hosted by <strong className="text-text-primary">{w.host}</strong>
+        </p>
+      </header>
+      <dl className="surface-card px-5 divide-y divide-border">
+        <div className="py-4">
+          <dt className="eyebrow">When</dt>
+          <dd className="mt-1 font-semibold">
+            <time dateTime={w.startsAt}>{when(w.startsAt)}</time> · {w.minutes}{" "}
+            min
+          </dd>
+        </div>
+        <div className="py-4">
+          <dt className="eyebrow">Where</dt>
+          <dd className="mt-1 font-semibold">{w.venue}</dd>
+        </div>
+      </dl>
+      <section className="space-y-2">
+        <h2 className="text-xl font-semibold">About the workshop</h2>
+        <p className="whitespace-pre-wrap text-text-secondary">
+          {w.description}
+        </p>
+      </section>
+      <footer className="surface-card p-4 space-y-3">
+        <div className="flex flex-wrap justify-between gap-2 font-semibold">
+          <span>
+            {w.testPayment ? "Test · " : ""}
+            {price(w.fee)}
+          </span>
+          <span className="text-brand-soft">{status(w)}</span>
+        </div>
+        {w.testPayment && (
+          <p className="text-sm text-text-secondary">
+            Razorpay test mode · No real money changes hands.
+          </p>
+        )}
+        {available ? (
+          <Link
+            className="button-primary w-full"
+            href={"/login?next=" + encodeURIComponent(path)}
+          >
+            Sign in to register
+          </Link>
+        ) : (
+          w.open &&
+          w.going + (w.held ?? 0) < w.capacity && (
+            <p>Registration unavailable</p>
+          )
+        )}
+      </footer>
+      <ShareInvite w={w} />
+    </article>
   );
 }

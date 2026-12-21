@@ -7,7 +7,21 @@ Workshops have their own registration inventory. A studio rental pays for space.
 1. Apply the backend migration 202612160001_workshops and verify the Workshops control is Off. Deploy compatible clients before enabling discovery. Older clients ignore the added feature field.
 2. In the web dashboard under Admin → Features → Workshops choose Test accounts only, add an instructor or owner and a student, review and confirm. Community remains independent. Admin access to a test rollout does not grant a hosting role.
 3. In a controlled environment, try an external venue and a confirmed private studio slot. Open the invite as a tester and as an anonymous visitor. Check the last seat, duplicate attempts, roster privacy, withdrawal, close, reopen and cancellation. Test real devices and platform sharing before inviting students.
-4. Everyone allows anonymous previews and signed-in registration. Public links and external addresses may be shared or cached by third parties. Tester-only links require sign-in and have generic previews. Turning Workshops off prevents discovery, creation, reopening and registration. Hosts and participants retain personal access and can close, cancel or withdraw. A cancelled workshop does not cancel its underlying studio rental.
+4. Apply migration `202612210002_public_workshop_links` before rolling out the clients. Verify that the web origin and app use the same API environment.
+
+### Public workshop links
+
+The new **Public workshop links** control starts Off, including for existing workshops. Set it under Admin → Features.
+
+| Mode | Who can open a published invite while Workshops is enabled |
+| --- | --- |
+| Off | Accounts with existing workshop access |
+| Test accounts only | Also selected signed-in viewers and admins |
+| Everyone | Anyone with the link, including guests |
+
+Everyone exposes **all eligible upcoming published workshops**, including posters and full venue addresses. Third parties can cache previews. Review addresses before enabling. Only share when the detail API returns `publicLink: true`. Anonymous directory browsing requires both switches set to Everyone.
+
+Registration requires sign-in and Workshops access. Keep Workshop payments limited to testers and paid hosting limited to the configured host. Turning Workshops off disables public links and new registrations. Hosts and participants retain personal access and can close, cancel or withdraw. A cancelled workshop does not cancel its studio rental.
 
 ## API under /api/v1
 
