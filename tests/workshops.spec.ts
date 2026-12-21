@@ -68,6 +68,10 @@ async function setup(page: Page, role = "student", enabled = true) {
         }
         if (path.endsWith("/refund")) {
           state.writes.push("refund");
+          if (state.fail) {
+            state.payState = "refunding";
+            return send({}, 503);
+          }
           state.payState = "refunded";
           return send(row());
         }
@@ -489,4 +493,25 @@ test("host refund requires confirmation and remains possible with checkout pause
   await click(page, "Confirm test refund");
   await expect(page.getByText(/Test refund processed/)).toBeVisible();
   expect(state.writes).toEqual(["refund"]);
+});
+
+test("an uncertain refund shows recovery advice and a confirmed retry", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.paid = true;
+  state.payState = "paid";
+  state.fail = true;
+  await page.goto(detail);
+  await click(page, "Refund · Member · pay_example");
+  await expect(page.getByText(/seat stays registered/)).toBeVisible();
+  await click(page, "Confirm test refund");
+  await expect(page.getByText(/Refund unconfirmed/)).toBeVisible();
+  await expect(page.getByText(/Refund pending confirmation/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("refund-retry.png") });
+  await expect(page.getByText(/Test refund processed/)).toHaveCount(0);
+  state.fail = false;
+  await click(page, "Check or retry refund · Member · pay_example");
+  expect(state.writes).toEqual(["refund"]);
+  await click(page, "Confirm test refund");
+  await expect(page.getByText(/Test refund processed/)).toBeVisible();
+  expect(state.writes).toEqual(["refund", "refund"]);
 });
