@@ -23,10 +23,13 @@ const tabs = [
   ],
 ];
 
-export function SiteHeader({ location }: { location?: string }) {
+export function SiteHeader({ location, hideTabs = false }: { location?: string; hideTabs?: boolean }) {
   const { user } = useAuth();
   const path = usePathname();
   const home = path === "/studios";
+  const signIn = path.startsWith("/workshops/")
+    ? "/login?next=" + encodeURIComponent(path)
+    : "/login";
   const active = /^\/dashboard\/(bookings|classes)/.test(path)
     ? "Schedule"
     : path.startsWith("/dashboard")
@@ -90,7 +93,7 @@ export function SiteHeader({ location }: { location?: string }) {
             </Link>
           )}
           <Link
-            href={user ? "/dashboard" : "/login"}
+            href={user ? "/dashboard" : signIn}
             className={
               home ? "button-secondary desktop-action" : "button-secondary"
             }
@@ -100,14 +103,14 @@ export function SiteHeader({ location }: { location?: string }) {
           </Link>
         </nav>
       </header>
-      {/^(\/studios|\/sessions|\/workshops|\/dashboard)(\/|$)/.test(path) && (
+      {!hideTabs && /^(\/studios|\/sessions|\/workshops|\/dashboard)(\/|$)/.test(path) && (
         <nav className="app-tabs" aria-label="App navigation">
           {tabs.map(([name, href, icon]) => (
             <Link
               key={name}
               href={
                 name === "Account" && !user
-                  ? "/login"
+                  ? signIn
                   : name === "Schedule" && !user
                     ? "/login?next=%2Fdashboard%2Fbookings"
                     : href

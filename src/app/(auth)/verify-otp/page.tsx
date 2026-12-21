@@ -138,7 +138,7 @@ function VerifyOTPContent() {
         router.push(
           `/onboarding${next ? `?next=${encodeURIComponent(next)}` : ""}`,
         );
-      } else if (next && user.role !== "studio_owner") {
+      } else if (next && (user.role !== "studio_owner" || next.startsWith("/workshops/"))) {
         router.push(next);
       } else if (user.role === "student") {
         router.push("/studios");
