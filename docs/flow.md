@@ -9,8 +9,8 @@ This describes the current implemented frontend; historical review records remai
 | `/` | Redirects to `/studios` |
 | `/studios` | Public discovery and search |
 | `/studios/[name]` | Public detail and booking panel; names are URL-encoded |
-| `/login` | Phone OTP request and Google sign-in |
-| `/verify-otp` | OTP verification and resend |
+| `/login` | Google sign-in and optional Phone OTP |
+| `/verify-otp` | Verification and resend only when Phone OTP is enabled |
 | `/onboarding` | Signed-in profile completion; sets new users to student |
 | `/dashboard` | Role-specific overview |
 | `/dashboard/bookings` | Personal bookings or owner studio bookings |
@@ -78,3 +78,7 @@ The public API is https://api.openbee.in/api/v1. Browser calls, server-rendered 
 ## Workshop launch
 
 Deploy the companion backend with the hosting capability first. In Workshops → Everyone, select a single active instructor or studio owner to publish. Nobody can host when left blank. Public visitors can view published invitations when Public workshop links is also enabled. Registration requires authentication. Only registered attendees can see their pass. The calendar file suggests alerts at 24 hours and two hours when still in the future. Google Calendar uses the visitor’s settings. Emails and payment access have separate release switches.
+
+## Phone sign-in rollout
+
+Admin → Features → Phone OTP controls the optional SMS form. Google remains independent. Only Everyone and Off are supported because no account is known at sign-in. The API checks SMS configuration and enforces the switch for both requests and verification. Missing or malformed otpLogin data hides the phone form. Direct verification links return to login with the validated booking or workshop destination and no phone parameter. Phone verification does not opt users into outreach or group invitations.

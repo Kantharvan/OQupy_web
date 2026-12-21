@@ -231,3 +231,25 @@ for (const [label, key] of [
     expect(state.writes).toBe(0);
   });
 }
+
+test("phone sign-in has no tester mode and requires confirmation", async ({page}) => {
+  await setup(page);
+  let saved = false;
+  await page.route("**/admin/features/otp_login**", async route => {
+    if (route.request().url().includes("history")) return route.fulfill({json:{data:[],total:0}});
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON()).toEqual({mode:"everyone",testerIds:[],expectedRevision:0});
+      saved = true;
+    }
+    await route.fulfill({json:{mode:saved?"everyone":"off",testerIds:[],revision:saved?1:0}});
+  });
+  await page.goto("/dashboard/admin/features");
+  await page.getByRole("button",{name:"Phone OTP"}).click();
+  const selector = page.getByLabel("Available to");
+  await expect(selector.locator("option")).toHaveCount(2);
+  await selector.selectOption("everyone");
+  await page.getByRole("button",{name:"Review change"}).click();
+  expect(saved).toBe(false);
+  await page.getByRole("button",{name:"Confirm release change"}).click();
+  await expect.poll(()=>saved).toBe(true);
+});

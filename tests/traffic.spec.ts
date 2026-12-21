@@ -9,6 +9,7 @@ test("legacy production endpoints move to the edge and local targets stay isolat
 test("OTP throttling shows a safe retry time without replay or navigation", async ({page}) => {
   let sends = 0;
   await page.route("**/api/v1/**", route => {
+    if (route.request().url().endsWith("/features")) return route.fulfill({json:{otpLogin:{enabled:true,revision:1}}});
     if (!route.request().url().endsWith("/auth/send-otp")) return route.fulfill({json:{}});
     sends++;
     return route.fulfill({status:429, headers:{"Retry-After":"27","Access-Control-Expose-Headers":"Retry-After"},body:"untrusted upstream error"});
@@ -30,3 +31,26 @@ test("a throttled refresh keeps the existing session for later",async({page})=>{
   await expect(page).toHaveURL(/\/studios$/);
   expect(await page.evaluate(()=>localStorage.getItem("oqupy_refresh"))).toBe("fixture");
 });
+
+for (const state of ["off", "missing", "malformed", "unavailable"]) {
+  test("phone verification is closed when OTP is " + state, async ({ page }) => {
+    const calls: string[] = [];
+    await page.route("**/api/v1/**", route => {
+      if (route.request().url().endsWith("/features")) {
+        if (state === "unavailable") return route.abort();
+        return route.fulfill({ json: state === "missing" ? {} : {
+          otpLogin: {enabled: state === "malformed" ? "true" : false, revision: 3},
+        }});
+      }
+      calls.push(route.request().url());
+      return route.abort();
+    });
+    const next = "/workshops/741cef42-5b53-4dee-8c70-7e48d924e5c8";
+    await page.goto("/verify-otp?phone=9999900000&next=" + encodeURIComponent(next));
+    await expect(page).toHaveURL(url => url.pathname === "/login" &&
+      url.searchParams.get("next") === next && !url.searchParams.has("phone"));
+    await expect(page.getByLabel("Phone number")).toHaveCount(0);
+    await expect(page.locator(".google-signin")).toHaveCount(1);
+    expect(calls.filter(url => url.includes("-otp"))).toEqual([]);
+  });
+}

@@ -81,16 +81,15 @@ test("live discovery, search, availability, custom duration and sign-in handoff 
   expect(href).toContain(`date=${date}`);
   expect(href).toContain("duration=1.5");
   expect(href).toContain("time=");
-  await expect(page.getByLabel("Phone number")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Send OTP", exact: true }),
-  ).toBeDisabled();
+  await expect(page.locator(".google-signin")).toBeVisible();
+  const features = await (await request.get(api + "/features")).json();
+  await expect(page.getByLabel("Phone number")).toHaveCount(features.otpLogin?.enabled === true ? 1 : 0);
   expect(errors).toEqual([]);
 });
 test("anonymous workspace entry redirects to sign-in", async ({ page }) => {
   for (const path of ["/dashboard", "/dashboard/admin"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(?:\?|$)/);
-    await expect(page.getByLabel("Phone number")).toBeVisible();
+    await expect(page.locator(".google-signin")).toBeVisible();
   }
 });
