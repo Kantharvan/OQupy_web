@@ -31,6 +31,7 @@ const featureNames: Record<string, string> = {
   paid_workshop_hosting: "Paid hosting",
 };
 const workshopNotes: Record<string, string> = {
+  workshops: "Everyone opens attendance. Only the selected host may publish workshops or public studio events. Select no host to pause publishing.",
   workshop_passes:
     "Show registered attendees a private QR pass and calendar options. A pass does not record attendance.",
   workshop_emails:
@@ -67,6 +68,7 @@ function Controls({ feature }: { feature: string }) {
   const [saved, setSaved] = useState<Setting>();
   const [mode, setMode] = useState<Mode>("off");
   const [testerIds, setTesterIds] = useState<string[]>([]);
+  const publicWorkshops = feature === "workshops" && mode === "everyone";
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [history, setHistory] = useState<Change[]>([]);
   const [message, setMessage] = useState("");
@@ -166,7 +168,15 @@ function Controls({ feature }: { feature: string }) {
               aria-label="Available to"
               className={`${t.inputField} block mt-2 w-full`}
               value={mode}
-              onChange={(event) => setMode(event.target.value as Mode)}
+              onChange={(event) => {
+                const next = event.target.value as Mode;
+                if (feature === "workshops" && next === "everyone") {
+                  const eligible = users.filter(u => testerIds.includes(u.id) && u.isActive &&
+                    (u.role === "studio_owner" || u.role === "instructor"));
+                  setTesterIds(eligible.length === 1 ? [eligible[0].id] : []);
+                }
+                setMode(next);
+              }}
             >
               {Object.entries(labels).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -175,6 +185,18 @@ function Controls({ feature }: { feature: string }) {
               ))}
             </select>
           </label>
+          {publicWorkshops && (
+            <label className="block">
+              Workshop host
+              <select aria-label="Workshop host" className={t.inputField}
+                value={testerIds.length === 1 ? testerIds[0] : ""}
+                onChange={(e) => setTesterIds(e.target.value ? [e.target.value] : [])}>
+                <option value="">Hosting off</option>
+                {users.filter((u) => u.isActive && (u.role === "studio_owner" || u.role === "instructor"))
+                  .map((u) => <option key={u.id} value={u.id}>{u.name} · {u.email || u.id}</option>)}
+              </select>
+            </label>
+          )}
           {mode === "testers" && (
             <div>
               <p className="mb-2">
@@ -235,6 +257,7 @@ function Controls({ feature }: { feature: string }) {
             aria-label="Confirm release change"
           >
             <p>
+              {publicWorkshops && <>Host — {users.find(u => u.id === testerIds[0])?.email || testerIds[0] || "Hosting off"}. </>}
               Set {name} to <strong>{labels[mode]}</strong>?{" "}
               {workshopNotes[feature] ??
                 "Existing activities remain available."}

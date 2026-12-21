@@ -158,7 +158,31 @@ test('saving locks editing until the authoritative reload completes', async ({ p
   await expect(page.getByLabel('Available to')).toHaveValue('off');
 });
 
-test("workshop release controls save without touching Community", async ({page})=>{
+test("public attendance preserves only the designated host", async ({page})=>{
+  await setup(page);
+  await page.route("**/admin/users?*", route=>route.fulfill({json:{total:2,data:[
+    {id:"host",role:"studio_owner",isActive:true,name:"Owner",email:"host@example.test"},
+    {id:"guest",role:"student",isActive:true,name:"Guest"}
+  ]}}));
+  let saved=false;
+  await page.route("**/admin/features/workshops",route=>{
+    if(route.request().method()==="PATCH"){
+      expect(route.request().postDataJSON()).toEqual({mode:"everyone",testerIds:["host"],expectedRevision:1});
+      saved=true;
+    }
+    return route.fulfill({json:{mode:saved?"everyone":"testers",testerIds:saved?["host"]:["host","guest"],revision:saved?2:1}});
+  });
+  await page.goto("/dashboard/admin/features");
+  await page.getByRole("button",{name:"Workshops"}).click();
+  await page.getByLabel("Available to").selectOption("everyone");
+  await expect(page.getByLabel("Workshop host")).toHaveValue("host");
+  await expect(page.getByRole("option",{name:/Guest/})).toHaveCount(0);
+  await page.getByRole("button",{name:"Review change"}).click();
+  await page.getByRole("button",{name:"Confirm release change"}).click();
+  await expect(page.getByText("Current: Everyone · Revision 2")).toBeVisible();
+});
+
+test("workshop release controls save without touching Community" , async ({page})=>{
  const state=await setup(page);
  let writes=0;
  await page.route('**/admin/features/workshops',route=>{

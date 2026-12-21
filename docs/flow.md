@@ -70,3 +70,11 @@ The separate full-stack CI suite exercises real-backend role journeys against di
 Bookers can cancel pending or confirmed personal bookings from Bookings after a confirmation prompt. Owners can also cancel confirmed bookings in their own studios; manager permissions are unchanged. Completed/cancelled bookings have no cancel action. The screen uses the server response and retains the booking on failure.
 
 `/dashboard/classes` lists all pages of the current account's enrollments, including cancelled class statuses. Withdrawal asks for confirmation and removes the item only after the server succeeds. Empty successful API responses are supported for deletion endpoints. Cancelled classes remain visible until withdrawn; no refund or payment action is implied.
+
+## API traffic controls
+
+The public API is https://api.openbee.in/api/v1. Browser calls, server-rendered invitations and production smoke checks use this host. Local and development overrides remain isolated. OTP throttling displays a wait time when provided. A throttled refresh preserves the saved session for a later retry. No mutation is automatically replayed after HTTP 429.
+
+## Workshop launch
+
+Deploy the companion backend with the hosting capability first. In Workshops → Everyone, select a single active instructor or studio owner to publish. Nobody can host when left blank. Public visitors can view published invitations when Public workshop links is also enabled. Registration requires authentication. Only registered attendees can see their pass. The calendar file suggests alerts at 24 hours and two hours when still in the future. Google Calendar uses the visitor’s settings. Emails and payment access have separate release switches.

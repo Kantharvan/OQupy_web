@@ -71,7 +71,7 @@ export function WorkshopPage({
 }
 function Browse() {
   const { user } = useAuth();
-  const { workshops } = useFeatures();
+  const { workshops, hosting } = useFeatures();
   const [create, setCreate] = useState(false);
   const [rev, retry] = useState(0);
   const list = useRead<Workshop[]>(
@@ -85,7 +85,7 @@ function Browse() {
     rev,
   );
   const host =
-    workshops && (user?.role === "instructor" || user?.role === "studio_owner");
+    workshops && hosting && (user?.role === "instructor" || user?.role === "studio_owner");
   return (
     <>
       <p className="eyebrow">OPENBEE / WORKSHOPS</p>
@@ -453,7 +453,7 @@ function Poster({ data }: { data: string }) {
 }
 function Detail({ id }: { id: string }) {
   const { user } = useAuth();
-  const { workshops } = useFeatures();
+  const { workshops, hosting } = useFeatures();
   const {
     w,
     failed,
@@ -573,7 +573,7 @@ function Detail({ id }: { id: string }) {
               </button>
             </div>
           ) : (
-            options(w, workshops).map((a) =>
+            options(w, workshops).filter(a => hosting || (a !== "publish" && a !== "open")).map((a) =>
               !user?.role ? (
                 <Link
                   key={a}
@@ -832,7 +832,7 @@ function WorkshopPass({
           />
         )}
         <p className="text-sm text-text-secondary">
-          Show this pass to your instructor. Keep your QR code private.
+          Registration confirmed. Keep your QR private and show it to your instructor. Save the event and check your calendar alerts.
         </p>
         <button className={t.link} onClick={reload}>
           Refresh pass

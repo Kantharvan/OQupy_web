@@ -13,6 +13,7 @@ async function setup(page: Page, role = "student", enabled = true) {
     publicLink: false,
     paid: false,
     payments: false,
+    hosting: true,
     paidHosting: false,
     payState: "",
     unsafe: false,
@@ -46,6 +47,7 @@ async function setup(page: Page, role = "student", enabled = true) {
             enabled,
             revision: 2,
             payments: state.payments,
+            hosting: state.hosting,
             paidHosting: state.paidHosting,
           },
         });
@@ -641,5 +643,17 @@ test("private pass and calendar appear only for an eligible registrant", async (
     page.getByRole("button", { name: "Withdraw", exact: true }),
   ).toBeVisible();
   await expect(pass).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("public registration does not grant an unlisted instructor hosting controls", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.hosting = false;
+  await page.goto("/workshops?create=1");
+  await expect(page.getByText("Coming up").first()).toBeVisible();
+  await expect(page.getByText("Host a workshop")).toHaveCount(0);
+  await expect(page.getByText("Publish workshop")).toHaveCount(0);
+  await page.goto(detail);
+  await expect(page.getByText("Host a workshop")).toHaveCount(0);
   expect(state.writes).toEqual([]);
 });
