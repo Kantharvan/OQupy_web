@@ -1,7 +1,17 @@
 import { studioReturnPath } from "@/lib/booking/return-path";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "https://oqupy-prod.up.railway.app/api/v1";
+import { apiEndpoint } from "./endpoint";
+
+const BASE_URL = apiEndpoint();
+class RateLimitError extends Error {
+  constructor(response: Response) {
+    const seconds = Number(response.headers.get("Retry-After"));
+    super(Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 3600
+      ? `Too many attempts. Try again in ${seconds} seconds.`
+      : "Too many attempts. Please try again later.");
+  }
+}
+
 const REFRESH_KEY = "oqupy_refresh";
 
 type TokenStore = {
@@ -45,12 +55,14 @@ async function refreshTokens(): Promise<boolean> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken: tokens.refreshToken }),
     });
+    if (res.status === 429) throw new RateLimitError(res);
     if (!res.ok) return false;
     const data = await res.json();
     // /auth/refresh only rotates the access token — the refresh token is long-lived and reused.
     setTokens(data.accessToken, tokens.refreshToken);
     return true;
-  } catch {
+  } catch (error) {
+    if (error instanceof RateLimitError) throw error;
     return false;
   }
 }
@@ -95,6 +107,7 @@ export async function apiRequest<T>(
     throw new Error("Session expired");
   }
 
+  if (res.status === 429) throw new RateLimitError(res);
   if (!res.ok) {
     const error = await res.json().catch(() => ({ message: "Request failed" }));
     throw new Error(error.message ?? "Request failed");

@@ -28,6 +28,10 @@ function fold(line: string) {
   return result;
 }
 
+export function reminderMinutes(startsAt: string, now = new Date()) {
+  return [1440, 120].filter(minutes => Date.parse(startsAt) - minutes * 60000 > now.getTime());
+}
+
 export function workshopCalendar(
   w: Pick<Workshop, "id" | "startsAt" | "minutes" | "title" | "venue">,
   now = new Date(),
@@ -51,6 +55,13 @@ export function workshopCalendar(
     "DTEND:" + end,
     "SUMMARY:" + escapeText(w.title),
     "LOCATION:" + escapeText(w.venue),
+    ...reminderMinutes(w.startsAt, now).flatMap(minutes => [
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:OpenBee workshop",
+      `TRIGGER:-PT${minutes}M`,
+      "END:VALARM",
+    ]),
     "END:VEVENT",
     "END:VCALENDAR",
     "",

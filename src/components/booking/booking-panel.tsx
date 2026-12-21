@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useFeatures } from "@/context/FeatureContext";
 import { useAuth } from "@/context/AuthContext";
 import {
   getStudioAvailability,
@@ -58,6 +59,8 @@ export function BookingPanel({
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [event, setEvent] = useState(workshop?.title ?? "");
+  const { workshops, hosting } = useFeatures();
+  const mayPublish = !workshops || hosting;
   const [isPublic, setIsPublic] = useState(false);
   function changeDate(value: string) {
     if (value === date) return;
@@ -160,7 +163,7 @@ export function BookingPanel({
         eventName: event.trim(),
         dateTime: slotISO(date, time),
         durationHours: duration,
-        isPublic: isInstructor ? isPublic : undefined,
+        isPublic: isInstructor ? mayPublish && isPublic : undefined,
         paymentStatus: "Pending",
         paymentAmount: Math.round(rate * duration * 100) / 100,
       });
@@ -373,7 +376,7 @@ export function BookingPanel({
                   required
                 />
               </label>
-              {isInstructor && !workshop && (
+              {isInstructor && mayPublish && !workshop && (
                 <label className="flex gap-3 text-sm text-stone-300">
                   <input
                     type="checkbox"

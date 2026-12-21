@@ -110,3 +110,15 @@ test("calendar files preserve Unicode, escape injected properties and cross midn
   for (const line of ics.split("\r\n"))
     expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
 });
+
+test("calendar reminders skip expired alerts and contain no private pass", async () => {
+  const {workshopCalendar} = await import("../src/lib/workshop-calendar");
+  const workshop = {id:"sample",startsAt:"2035-01-03T12:00:00Z",minutes:60,title:"Dance",venue:"Hall",pass:{code:"never-export"}};
+  const calendar = (date:string)=>workshopCalendar(workshop,new Date(date)).ics;
+  const early = calendar("2035-01-01T12:00:00Z");
+  expect(early).toContain("TRIGGER:-PT1440M");
+  expect(early).toContain("TRIGGER:-PT120M");
+  expect(early).not.toContain("never-export");
+  expect(calendar("2035-01-03T06:00:00Z")).not.toContain("TRIGGER:-PT1440M");
+  expect(calendar("2035-01-03T11:00:00Z")).not.toContain("BEGIN:VALARM");
+});

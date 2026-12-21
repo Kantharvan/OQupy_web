@@ -12,6 +12,7 @@ import { apiRequest } from "@/lib/api/client";
 const Context = createContext({
   community: false,
   payments: false,
+  hosting: false,
   paidHosting: false,
   personalWorkshops: false,
   workshops: false,
@@ -23,6 +24,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<{
     identity: string;
     payments?: boolean;
+    hosting?: boolean;
     paidHosting?: boolean;
     personalWorkshops?: boolean;
     workshops?: boolean;
@@ -44,14 +46,16 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
         enabled: boolean;
         personal?: boolean;
         payments?: boolean;
-        paidHosting?: boolean;
+        hosting?: boolean;
+    paidHosting?: boolean;
         revision: number;
       };
       community: {
         enabled: boolean;
         personal?: boolean;
         payments?: boolean;
-        paidHosting?: boolean;
+        hosting?: boolean;
+    paidHosting?: boolean;
         revision: number;
       };
     }>("/features", { signal: controller.signal })
@@ -60,6 +64,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
           setSnapshot({
             identity,
             payments: result?.workshops?.payments === true,
+            hosting: result?.workshops?.hosting === true,
             paidHosting:
               result?.workshops?.paidHosting === true &&
               result?.workshops?.payments === true,
@@ -96,6 +101,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        hosting: snapshot?.identity === identity && snapshot.workshops === true && snapshot.hosting === true,
         payments:
           snapshot?.identity === identity &&
           snapshot.workshops === true &&
