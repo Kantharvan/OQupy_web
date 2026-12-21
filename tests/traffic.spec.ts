@@ -54,3 +54,31 @@ for (const state of ["off", "missing", "malformed", "unavailable"]) {
     expect(calls.filter(url => url.includes("-otp"))).toEqual([]);
   });
 }
+
+test("SMS autofill keeps phone out of URLs and sends only the six digits and phone to OpenBee", async ({page}) => {
+  let verification;
+  await page.route("**/api/v1/**", route => {
+    const url = route.request().url();
+    if (url.endsWith("/features")) return route.fulfill({json:{otpLogin:{enabled:true,revision:1}}});
+    if (url.endsWith("/auth/send-otp")) return route.fulfill({json:{message:"OTP sent successfully"}});
+    if (url.endsWith("/auth/verify-otp")) {
+      verification = route.request().postDataJSON();
+      return route.fulfill({status:502,json:{message:"SMS verification unavailable"}});
+    }
+    return route.fulfill({json:{}});
+  });
+  await page.goto("/login");
+  const phone = page.getByLabel("Phone number");
+  await phone.fill("1234567890");
+  await expect(page.getByRole("button",{name:"Send OTP"})).toBeDisabled();
+  await phone.fill("9999900000");
+  await page.getByRole("button",{name:"Send OTP"}).click();
+  await expect(page).toHaveURL(/\/verify-otp$/);
+  await page.locator('[autocomplete="one-time-code"]').fill("012345");
+  await page.getByRole("button",{name:"Verify OTP"}).click();
+  await expect(page.getByText("SMS verification unavailable")).toBeVisible();
+  expect(verification).toEqual({phone:"9999900000",otp:"012345"});
+  await page.getByText("Back to Login",{exact:false}).click();
+  await expect(page.locator(".google-signin")).toHaveCount(1);
+  expect(await page.evaluate(()=>sessionStorage.getItem("openbee.pendingPhone"))).toBeNull();
+});

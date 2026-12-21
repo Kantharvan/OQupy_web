@@ -14,11 +14,10 @@ const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
 const IS_DEV = process.env.NODE_ENV === "development";
 
-function VerifyOTPContent() {
+function VerifyOTPContent({ phone }: { phone: string }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { setUser } = useAuth();
-  const phone = searchParams.get("phone") ?? "";
   const next = studioReturnPath(searchParams.get("next"));
   const [isResending, setIsResending] = useState(false);
   const masked = phone.length >= 4 ? `+91 ••••••${phone.slice(-4)}` : "+91";
@@ -67,6 +66,11 @@ function VerifyOTPContent() {
   }, [phone]);
 
   const handleChange = useCallback((index: number, value: string) => {
+    if (/^\d{6}$/.test(value)) {
+      setOtp(value.split(""));
+      inputRefs.current[OTP_LENGTH - 1]?.focus();
+      return;
+    }
     const digit = value.replace(/\D/g, "").slice(-1);
     setOtp((prev) => {
       const next = [...prev];
@@ -102,7 +106,7 @@ function VerifyOTPContent() {
   }, []);
 
   async function handleResend() {
-    if (!canResend || isResending) return;
+    if (!canResend || isResending || isSubmitting) return;
     setIsResending(true);
     setError(null);
     try {
@@ -126,13 +130,14 @@ function VerifyOTPContent() {
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     const code = otp.join("");
-    if (code.length < OTP_LENGTH || isSubmitting) return;
+    if (code.length < OTP_LENGTH || isSubmitting || isResending) return;
 
     setIsSubmitting(true);
     setError(null);
 
     try {
       const { user, isNewUser } = await verifyOTP(phone, code);
+      sessionStorage.removeItem("openbee.pendingPhone");
       setUser(user);
 
       if (isNewUser || !user.role) {
@@ -206,7 +211,9 @@ function VerifyOTPContent() {
               aria-label={`Code digit ${i + 1}`}
               type="text"
               inputMode="numeric"
-              maxLength={1}
+              autoComplete={i === 0 ? "one-time-code" : "off"}
+              maxLength={i === 0 ? OTP_LENGTH : 1}
+              disabled={isSubmitting || isResending}
               value={digit}
               onChange={(e) => handleChange(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(i, e)}
@@ -215,15 +222,15 @@ function VerifyOTPContent() {
           ))}
         </div>
 
-        {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+        {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
 
         <p className={`${t.textMuted} text-sm text-center`}>
-          Enter the 6-digit code we sent you.
+          Use the latest 6-digit SMS code within 10 minutes.
         </p>
 
         <button
           type="submit"
-          disabled={!filled || isSubmitting}
+          disabled={!filled || isSubmitting || isResending}
           className={`w-full h-13 ${t.btnPrimary}`}
         >
           {isSubmitting ? "Verifying…" : "Verify OTP"}
@@ -236,7 +243,7 @@ function VerifyOTPContent() {
         </p>
         <button
           onClick={handleResend}
-          disabled={!canResend || isResending}
+          disabled={!canResend || isResending || isSubmitting}
           className={`mt-1 text-sm font-medium transition-colors ${
             canResend
               ? `${t.brandText} hover:text-brand-soft`
@@ -252,6 +259,7 @@ function VerifyOTPContent() {
       </div>
 
       <Link
+        onClick={() => sessionStorage.removeItem("openbee.pendingPhone")}
         href={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`}
         className={`mt-6 flex items-center gap-1 ${t.link} text-sm font-medium`}
       >
@@ -264,14 +272,20 @@ function VerifyOTPContent() {
 function VerificationGate() {
   const { otpLogin, resolved } = useFeatures();
   const params = useSearchParams();
+  const [phone] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const value = sessionStorage.getItem("openbee.pendingPhone") ?? "";
+    return /^[6-9]\d{9}$/.test(value) ? value : "";
+  });
   const next = studioReturnPath(params.get("next"));
   const router = useRouter();
   useEffect(() => {
-    if (resolved && !otpLogin) {
+    if (resolved && (!otpLogin || !phone)) {
+      sessionStorage.removeItem("openbee.pendingPhone");
       router.replace(next ? "/login?next=" + encodeURIComponent(next) : "/login");
     }
-  }, [next, otpLogin, resolved, router]);
-  return otpLogin ? <VerifyOTPContent /> : <p role="status">Checking sign-in options…</p>;
+  }, [next, otpLogin, resolved, router, phone]);
+  return otpLogin && phone ? <VerifyOTPContent phone={phone} /> : <p role="status">Checking sign-in options…</p>;
 }
 
 export default function VerifyOTPPage() {
