@@ -6,6 +6,7 @@ async function setup(page: Page, role = "student", enabled = true) {
   const state = {
     writes: [] as string[],
     joined: false,
+    passEnabled: false,
     open: true,
     fail: false,
     full: false,
@@ -103,6 +104,13 @@ async function setup(page: Page, role = "student", enabled = true) {
         open: state.open,
         hosting: role === "instructor",
         joined: state.joined,
+        pass: state.passEnabled
+          ? {
+              name: "Asha",
+              code: "AB12CD34",
+              qr: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+            }
+          : undefined,
         cancelled: false,
       };
       if (path === "/workshops/venues")
@@ -545,8 +553,12 @@ test("guest invite works with tester-only registration and shares a clean URL", 
     "href",
     "/login?next=" + encodeURIComponent(detail),
   );
-  await expect(page.getByRole("navigation", {name: "App navigation"})).toHaveCount(0);
-  await expect(page.getByRole("link", {name: "Sign in",exact:true})).toHaveAttribute("href", "/login?next=" + encodeURIComponent(detail));
+  await expect(
+    page.getByRole("navigation", { name: "App navigation" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toHaveAttribute("href", "/login?next=" + encodeURIComponent(detail));
   await click(page, "Share workshop ↗");
   await expect(page.locator("body")).toHaveAttribute(
     "data-shared",
@@ -584,4 +596,50 @@ test("hosts cannot advertise restricted links", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /Copy workshop link|Share workshop/ }),
   ).toHaveCount(0);
+});
+
+test("private pass and calendar appear only for an eligible registrant", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.passEnabled = true;
+  const pass = page.getByText("Your workshop pass", { exact: true });
+  await page.goto(detail);
+  await expect(
+    page.getByRole("button", { name: "Register", exact: true }),
+  ).toBeVisible();
+  await expect(pass).toHaveCount(0);
+  state.joined = true;
+  await page.reload();
+  await expect(pass).toBeVisible();
+  await expect(page.getByText(/AB12CD34/)).toBeVisible();
+  if (mobile) {
+    await expect(
+      page.getByRole("button", { name: "Add to calendar" }),
+    ).toBeVisible();
+  } else {
+    await expect(page.getByAltText("Private workshop QR code")).toBeVisible();
+    const google = new URL(
+      (await page
+        .getByRole("link", { name: /Google Calendar/ })
+        .getAttribute("href"))!,
+    );
+    expect(google.searchParams.get("dates")).toBe(
+      "20350110T113000Z/20350110T130000Z",
+    );
+    const invite = decodeURIComponent(
+      (await page
+        .getByRole("link", { name: /Apple Calendar/ })
+        .getAttribute("href"))!,
+    );
+    expect(invite).toContain("LOCATION:Community Hall");
+    expect(invite).not.toContain("AB12CD34");
+  }
+  state.passEnabled = false;
+  await click(page, "Refresh pass");
+  await expect(
+    page.getByRole("button", { name: "Withdraw", exact: true }),
+  ).toBeVisible();
+  await expect(pass).toHaveCount(0);
+  expect(state.writes).toEqual([]);
 });

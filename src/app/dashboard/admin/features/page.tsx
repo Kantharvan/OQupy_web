@@ -23,9 +23,20 @@ const labels: Record<Mode, string> = {
 const featureNames: Record<string, string> = {
   community: "Community",
   workshops: "Workshops",
+  workshop_passes: "Workshop passes",
+  workshop_emails: "Workshop emails",
+  workshop_reminders: "Workshop reminders",
   public_workshop_links: "Public workshop links",
   workshop_payments: "Workshop payments",
   paid_workshop_hosting: "Paid hosting",
+};
+const workshopNotes: Record<string, string> = {
+  workshop_passes:
+    "Show registered attendees a private QR pass and calendar options. A pass does not record attendance.",
+  workshop_emails:
+    "Email confirmations, withdrawals, cancellations and completed test refunds for new changes. Configure Amazon SES before enabling.",
+  workshop_reminders:
+    "Schedule emails for new registrations 24 hours and 2 hours before the start. Past reminders are skipped. Configure Amazon SES first.",
 };
 export default function FeaturePage() {
   const { user } = useAuth();
@@ -137,15 +148,16 @@ function Controls({ feature }: { feature: string }) {
       >
         <h2 className="text-xl font-semibold">{name}</h2>
         <p>
-          {feature === "public_workshop_links"
-            ? "Everyone lets anyone with a link see all upcoming published workshops, including posters and full venue addresses. Test accounts only requires sign-in. Workshops must be on. Registration and payments keep their own limits."
-            : feature === "paid_workshop_hosting"
-              ? "Only the single server-configured host can publish paid workshops, even with Everyone selected. Workshops and test payments must also be enabled."
-              : feature === "workshop_payments"
-                ? "Razorpay test checkout only. Turning off blocks new checkout. Existing links may settle and refunds remain available."
-                : "community" === feature
-                  ? "Discover sessions, view hosts and join new sessions."
-                  : "Publish, share and register for workshops. Existing participants keep access when off."}
+          {workshopNotes[feature] ??
+            (feature === "public_workshop_links"
+              ? "Everyone lets anyone with a link see all upcoming published workshops, including posters and full venue addresses. Test accounts only requires sign-in. Workshops must be on. Registration and payments keep their own limits."
+              : feature === "paid_workshop_hosting"
+                ? "Only the single server-configured host can publish paid workshops, even with Everyone selected. Workshops and test payments must also be enabled."
+                : feature === "workshop_payments"
+                  ? "Razorpay test checkout only. Turning off blocks new checkout. Existing links may settle and refunds remain available."
+                  : "community" === feature
+                    ? "Discover sessions, view hosts and join new sessions."
+                    : "Publish, share and register for workshops. Existing participants keep access when off.")}
         </p>
         <fieldset disabled={!saved || busy || review} className="space-y-4">
           <label className="block">
@@ -223,9 +235,9 @@ function Controls({ feature }: { feature: string }) {
             aria-label="Confirm release change"
           >
             <p>
-              Set {name} to <strong>{labels[mode]}</strong>? This changes
-              discovery and new joins. Joined activities and withdrawal remain
-              available.
+              Set {name} to <strong>{labels[mode]}</strong>?{" "}
+              {workshopNotes[feature] ??
+                "Existing activities remain available."}
             </p>
             <button
               className={t.btnPrimary}

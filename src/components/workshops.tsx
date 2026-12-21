@@ -1,4 +1,5 @@
 "use client";
+import { workshopCalendar } from "@/lib/workshop-calendar";
 import { usePayments } from "@/lib/workshop-payments";
 import { BookingPanel } from "@/components/booking/booking-panel";
 import type { Studio } from "@/lib/api/studios";
@@ -496,6 +497,9 @@ function Detail({ id }: { id: string }) {
           </p>
           <h1 className="text-4xl font-bold tracking-tight">{w.title}</h1>
           <p>Hosted by {w.host}</p>
+          {w.joined && w.pass && !w.cancelled && !w.draft && !w.hosting && (
+            <WorkshopPass w={w} pass={w.pass} reload={reload} />
+          )}
           <div className="surface-card p-5 space-y-2">
             <strong>
               {when(w.startsAt)} · {w.minutes} min
@@ -790,5 +794,67 @@ function Invite({ w }: { w: Workshop }) {
       </footer>
       <ShareInvite w={w} />
     </article>
+  );
+}
+
+function WorkshopPass({
+  w,
+  pass,
+  reload,
+}: {
+  w: Workshop;
+  pass: NonNullable<Workshop["pass"]>;
+  reload: () => void;
+}) {
+  const { google, ics } = workshopCalendar(w);
+  return (
+    <section
+      aria-label="Workshop pass"
+      className="surface-card overflow-hidden"
+    >
+      <header className="bg-brand text-brand-ink px-5 py-4 flex justify-between items-center gap-3">
+        <h2 className="font-bold text-xl">Your workshop pass</h2>
+        <span className="font-mono text-sm">{pass.code}</span>
+      </header>
+      <div className="p-5 text-center space-y-3">
+        <p className="font-semibold">{pass.name}</p>
+        <p>
+          {when(w.startsAt)} · {w.venue}
+        </p>
+        {pass.qr.startsWith("data:image/png;base64,") && (
+          <Image
+            unoptimized
+            src={pass.qr}
+            width={204}
+            height={204}
+            className="mx-auto rounded-xl"
+            alt="Private workshop QR code"
+          />
+        )}
+        <p className="text-sm text-text-secondary">
+          Show this pass to your instructor. Keep your QR code private.
+        </p>
+        <button className={t.link} onClick={reload}>
+          Refresh pass
+        </button>
+      </div>
+      <div className="p-4 border-t border-dashed border-border flex gap-3 flex-wrap justify-center">
+        <a
+          className="button-secondary"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={google}
+        >
+          Google Calendar ↗
+        </a>
+        <a
+          className="button-secondary"
+          download="openbee-workshop.ics"
+          href={"data:text/calendar;charset=utf-8," + encodeURIComponent(ics)}
+        >
+          Apple Calendar / .ics
+        </a>
+      </div>
+    </section>
   );
 }

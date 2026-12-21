@@ -12,7 +12,7 @@ The backend runs its API suite independently. Its release smoke checks storage h
 
 ## Full stack access and isolation
 
-`.github/workflows/integration.yml` checks out both private repositories. This repository needs the Actions secret `OQUPY_SRV_READ_KEY`: an SSH deploy key whose public half is installed on `Kantharvan/OQupy_srv` with **read-only** access. The backend needs the reverse `OQUPY_WEB_READ_KEY`. Never reuse a personal/admin/deployment token. Do not commit the private keys. Revoke the deploy key and delete the paired secret when retiring access. Checkout uses `persist-credentials: false`.
+`.github/workflows/integration.yml` checks out both private repositories. This repository needs the Actions secret `OQUPY_SRV_READ_KEY`: an SSH deploy key whose public half is installed on `Kantharvan/OpenBee_srv` with **read-only** access. The backend needs the reverse `OQUPY_WEB_READ_KEY`. Never reuse a personal/admin/deployment token. Do not commit the private keys. Revoke the deploy key and delete the paired secret when retiring access. Checkout uses `persist-credentials: false`.
 
 Trusted workflow authors can use these keys to read the companion source. Fork PRs have no key and fail with a clear setup error; move reviewed changes onto a trusted maintainer branch. Never switch this to `pull_request_target` executing untrusted PR code.
 
