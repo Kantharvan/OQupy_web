@@ -29,6 +29,6 @@ Remaining verification/work:
 
 38 Playwright cases passed across desktop IST and mobile America/New_York. The custom-duration regression test failed when the old fixed-duration restriction was restored and passed with the implementation. See [review screenshots and boundaries](review/unified-app/README.md).
 
-The merged commit `9a4710116667e9c2eb9d62be4772fc06ebaec210` passed [main CI](https://github.com/Kantharvan/OQupy_web/actions/runs/36462273446), and Vercel reported deployment success. A subsequent production read-only check confirmed discovery, 1.5-hour availability, AM/PM labels, the ₹900 estimate at ₹600/hour, retained login return parameters, the new login design and Google's button without the white surround. Backend health reported database and Redis OK.
+The merged commit `9a4710116667e9c2eb9d62be4772fc06ebaec210` passed [main CI](https://github.com/Kantharvan/OpenBee_web/actions/runs/36462273446), and Vercel reported deployment success. A subsequent production read-only check confirmed discovery, 1.5-hour availability, AM/PM labels, the ₹900 estimate at ₹600/hour, retained login return parameters, the new login design and Google's button without the white surround. Backend health reported database and Redis OK.
 
 A completed real OAuth/OTP → booking → authenticated dashboard walkthrough was not performed against production. Automated workspace tests used fixtures. No production booking or account mutation was made during verification.

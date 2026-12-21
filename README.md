@@ -2,7 +2,7 @@
 
 > The experimental UI is now **OpenBee**. See [branding scope and release limits](docs/openbee-branding.md).
 
-OpenBee connects students, instructors and studio owners with spaces for practice and classes. This repository is the Next.js web client; the REST API lives in [OQupy_srv](https://github.com/Kantharvan/OQupy_srv).
+OpenBee connects students, instructors and studio owners with spaces for practice and classes. This repository is the Next.js web client; the REST API lives in [OQupy_srv](https://github.com/Kantharvan/OpenBee_srv).
 
 [Production app](https://oqupy-web.vercel.app/studios) · [Contribution workflow](CONTRIBUTING.md) · [Agent guide](AGENTS.md) · [Current user flows](docs/flow.md)
 

@@ -6,7 +6,7 @@ home-screen display name. The approved orange sideways bee (without a stinger)
 is now used for app icons, the mobile splash screen and shared screen headers.
 Web tab and Apple touch icons also use the bee. Source artwork is copied unchanged.
 
-Repository/package names, hosted URLs, API contracts, saved session keys, deep-link
+GitHub repositories now use OpenBee names. Existing hosted URLs, API contracts, saved session keys, deep-link
 schemes, native bundle/package IDs and EAS project/signing identity remain unchanged.
 Do not globally replace `oqupy`: doing so can break existing installs, links and sessions.
 
