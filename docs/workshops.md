@@ -75,3 +75,13 @@ Provider references include [Standard Payment Links](https://razorpay.com/docs/a
 Apply the API migration `202612210001_refund_seat_ownership` before updating clients. It links unambiguous existing paid registrations to their payment attempts. Previously removed seats are not automatically restored. Reconcile historical unresolved refunds against the provider ledger before opening registration.
 
 In test mode, confirm a payment for the last seat, then try a refund with an insufficient test balance. Check that no other user can claim the seat. Retry the same refund with sufficient test funds and confirm the seat becomes available once, after processing. A separate late capture from the same participant must never remove their current registration.
+
+## Private workshop passes and reminders
+
+Three admin switches default to Off. Start with testers. Public links do not grant registration, payment or pass access.
+
+- `workshop_passes` shows the confirmed student's named QR pass and calendar actions in workshop details. Eligibility follows the student's pass switch. Only that workshop's host can verify. The QR contains only a random registration identifier. Keep it private. A withdrawal and rejoin creates a new one. The host can validate the current pass with authenticated POST `/workshops/:id/verify-pass` and JSON `{ "passId": "<uuid>" }`. This check does not record attendance. Camera scanning and attendance history are separate follow-up work.
+- `workshop_emails` controls confirmation, withdrawal, cancellation and processed test refund notices.
+- `workshop_reminders` schedules email 24 hours and 2 hours before start for new registrations. Past windows are skipped. Delivery rechecks eligibility and suppresses reminders over 30 minutes late. No retroactive scheduling. Configure the backend SES sender and worker before enabling either email switch.
+
+Calendar entries are saved by the student and do not automatically sync changes. Web offers Google Calendar and an ICS file. Android and iOS open the system event editor. A new native build including expo-calendar is required.

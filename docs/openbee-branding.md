@@ -10,8 +10,9 @@ GitHub repositories now use OpenBee names. Existing hosted URLs, API contracts, 
 schemes, native bundle/package IDs and EAS project/signing identity remain unchanged.
 Do not globally replace `oqupy`: doing so can break existing installs, links and sessions.
 
-These changes are local to `experiment/a2ui-agentic-ux`. They do not rename GitHub
-repositories, provider consent screens or store listings, and do not deploy production.
+The Vercel project is openbee-web. Railway uses openbee-srv with openbee-api and
+openbee-api-dev. The Google Cloud display name is OpenBee. The OAuth consent
+screen still needs public homepage and privacy policy details before submission.
 A new native build is required before installed apps show the new launcher name.
 
 ## Review
@@ -34,9 +35,6 @@ dependency at runtime. Headers, launcher/favicon and splash configuration now us
 Web also has an OpenBee manifest, share image and the tagline “Be open to your next thing.”
 Current introductory documentation uses OpenBee; historical build evidence stays intact.
 
-External names still require a coordinated rollout: store listings, OAuth consent
-screen, configured email sender, repository/project names and owned domains. None
-were changed here. Keep existing native IDs, session keys and URL schemes for upgrades.
 On web, set SITE_URL to the public origin when deploying outside Vercel; VERCEL_URL
 is used automatically there. Local builds use localhost for share-image URLs.
 

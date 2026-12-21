@@ -90,3 +90,23 @@ test("AM/PM labels preserve noon and midnight, and custom durations fit full ses
     "09:30",
   ]);
 });
+
+test("calendar files preserve Unicode, escape injected properties and cross midnight in UTC", async () => {
+  const { workshopCalendar } = await import("../src/lib/workshop-calendar");
+  const title = "ಕನ್ನಡ".repeat(10) + ",Dance;Jam";
+  const { ics } = workshopCalendar({
+    id: "sample",
+    startsAt: "2035-01-11T05:00:00+05:30",
+    minutes: 90,
+    title,
+    venue: "Hall\r\nATTENDEE:outside@example.org",
+  });
+  expect(ics).toContain("DTSTART:20350110T233000Z");
+  expect(ics).toContain("DTEND:20350111T010000Z");
+  expect(ics).not.toContain("\r\nATTENDEE:");
+  expect(ics.replace(/\r\n /g, "")).toContain(
+    "ಕನ್ನಡ".repeat(10) + "\\,Dance\\;Jam",
+  );
+  for (const line of ics.split("\r\n"))
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
+});
