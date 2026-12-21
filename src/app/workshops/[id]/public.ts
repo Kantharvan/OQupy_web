@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/lib/api/endpoint";
 import type { Workshop } from "@/lib/workshops";
 import { cache } from "react";
 export const publicWorkshop = cache(async function publicWorkshop(
@@ -6,8 +7,7 @@ export const publicWorkshop = cache(async function publicWorkshop(
   if (!/^[a-f0-9-]{36}$/i.test(id)) return null;
   try {
     const response = await fetch(
-      (process.env.NEXT_PUBLIC_API_URL ??
-        "https://oqupy-prod.up.railway.app/api/v1") +
+      apiEndpoint() +
         "/workshops/" +
         id,
       { cache: "no-store", signal: AbortSignal.timeout(4500) },

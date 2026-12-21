@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hourlyRate, money } from "../src/lib/booking/price";
-const api = "https://oqupy-prod.up.railway.app/api/v1";
+const api = "https://api.openbee.in/api/v1";
 test("live discovery, search, availability, custom duration and sign-in handoff work without making bookings", async ({
   page,
   request,

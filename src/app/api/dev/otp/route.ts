@@ -1,4 +1,4 @@
-import { execSync } from "child_process";
+import { execFileSync } from "child_process";
 import { NextRequest, NextResponse } from "next/server";
 
 // Dev-only endpoint — reads OTP directly from Railway Redis.
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   }
 
   const phone = req.nextUrl.searchParams.get("phone");
-  if (!phone) {
+  if (!phone || !/^[0-9]{10}$/.test(phone)) {
     return NextResponse.json({ error: "phone required" }, { status: 400 });
   }
 
@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const otp = execSync(
-      `redis-cli -u "${redisUrl}" get "otp:${phone}"`,
+    const otp = execFileSync(
+      "redis-cli", ["-u", redisUrl, "get", `otp:${phone}`],
       { timeout: 5000 }
     ).toString().trim();
 
