@@ -6,7 +6,7 @@ const labels = {
   pending: "Awaiting test payment",
   paid: "Test payment verified",
   review: "Host review required",
-  refunding: "Refund requested",
+  refunding: "Refund pending confirmation",
   refunded: "Test refund processed",
   expired: "Checkout expired",
 };
@@ -101,7 +101,9 @@ export function usePayments(
       } else reload();
     } catch {
       say(
-        "Couldn’t confirm. Check the latest status before retrying. Seats may be held by other students.",
+        action === "refund"
+          ? "Refund unconfirmed. Check the payment and test balance in Razorpay before retrying here."
+          : "Couldn’t confirm. Check the latest status before retrying. Seats may be held by other students.",
       );
       retry();
     } finally {
@@ -117,7 +119,7 @@ export function usePayments(
     notes.push("Razorpay test mode · No real money changes hands.");
     if (w.hosting)
       notes.push(
-        "Test payments · Refunds release the seat and require host confirmation.",
+        "Refunds require your confirmation. The seat stays registered until Razorpay processes the refund.",
       );
     if (!enabled && active && signedIn)
       notes.push("New test payments are paused.");
@@ -193,7 +195,7 @@ export function usePayments(
         notes.push(
           review === "start"
             ? "Reserve one place for 30 minutes. Only a verified test payment registers you. The host can see your name and email."
-            : "Release any registered seat and refund ₹" +
+            : "Refund ₹" +
                 review.amount / 100 +
                 " to " +
                 (review.name || "this member") +
