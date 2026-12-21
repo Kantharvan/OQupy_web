@@ -42,7 +42,7 @@ async function mockAPI(
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/v1", "");
     if (path === "/community/sessions") return route.fulfill({ json: { data: [], total: 0 } });
-    if (path === "/features") return route.fulfill({ json: { community: { enabled: true, revision: 1 } } });
+    if (path === "/features") return route.fulfill({ json: { otpLogin: {enabled: true, revision: 1}, community: { enabled: true, revision: 1 } } });
     let body: unknown;
     if (path === "/studios")
       body = {
@@ -411,6 +411,7 @@ test("Google uses the supported dark theme, preserves ID-token sign-in and booki
   page,
 }) => {
   await mockAPI(page);
+  await page.route("**/api/v1/features", route => route.fulfill({json:{otpLogin:{enabled:false,revision:2}}}));
   await page.route("https://accounts.google.com/gsi/client", (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -438,6 +439,7 @@ test("Google uses the supported dark theme, preserves ID-token sign-in and booki
     "color-scheme",
     "light",
   );
+  await expect(page.getByLabel("Phone number")).toHaveCount(0);
   await google.click();
   await expect(page.getByLabel("Session length (hours)")).toHaveValue("1.5");
   await expect(

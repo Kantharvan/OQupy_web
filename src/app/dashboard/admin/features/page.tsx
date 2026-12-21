@@ -22,6 +22,7 @@ const labels: Record<Mode, string> = {
 };
 const featureNames: Record<string, string> = {
   community: "Community",
+  otp_login: "Phone OTP",
   workshops: "Workshops",
   workshop_passes: "Workshop passes",
   workshop_emails: "Workshop emails",
@@ -31,6 +32,7 @@ const featureNames: Record<string, string> = {
   paid_workshop_hosting: "Paid hosting",
 };
 const workshopNotes: Record<string, string> = {
+  otp_login: "Show phone sign-in alongside Google. Configure SMS delivery first. Turning this off also stops verification of outstanding codes.",
   workshops: "Everyone opens attendance. Only the selected host may publish workshops or public studio events. Select no host to pause publishing.",
   workshop_passes:
     "Show registered attendees a private QR pass and calendar options. A pass does not record attendance.",
@@ -86,7 +88,7 @@ function Controls({ feature }: { feature: string }) {
           ),
         ]);
         const accounts: AdminUser[] = [];
-        for (let page = 1; ; page++) {
+        for (let page = 1; feature !== "otp_login"; page++) {
           const result = await getUsers(page, 100);
           accounts.push(...result.data);
           if (!result.data.length || accounts.length >= result.total) break;
@@ -178,7 +180,7 @@ function Controls({ feature }: { feature: string }) {
                 setMode(next);
               }}
             >
-              {Object.entries(labels).map(([value, label]) => (
+              {Object.entries(labels).filter(([value]) => feature !== "otp_login" || value !== "testers").map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>

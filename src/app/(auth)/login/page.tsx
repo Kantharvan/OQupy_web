@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { studioReturnPath } from "@/lib/booking/return-path";
 import { GoogleLogin } from "@react-oauth/google";
+import { useFeatures } from "@/context/FeatureContext";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { t } from "@/styles/tokens";
 import { sendOTP, googleAuth } from "@/lib/api/auth";
@@ -18,7 +19,8 @@ function LoginContent() {
   const [isSending, setIsSending] = useState(false);
   const router = useRouter();
   const { setUser } = useAuth();
-  const isReady = phone.length === 10;
+  const { otpLogin, resolved } = useFeatures();
+  const isReady = otpLogin && phone.length === 10;
   // Google Sign-In is origin-restricted; Vercel preview URLs aren't whitelisted in Google Cloud Console.
   const showGoogle =
     !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID &&
@@ -86,7 +88,7 @@ function LoginContent() {
           : "Sign in to book spaces and manage your sessions."
       }
     >
-      {/* Phone OTP form */}
+      {otpLogin && (
       <form onSubmit={handleSendOTP} className="flex flex-col gap-4">
         <div
           className={`flex items-center gap-2 ${t.input} border ${t.borderInput} rounded-xl px-4 h-12 focus-within:border-brand transition-colors`}
@@ -119,15 +121,19 @@ function LoginContent() {
           {isSending ? "Sending…" : "Send OTP"}
         </button>
       </form>
+      )}
+      {!showGoogle && resolved && !otpLogin && (
+        <p role="status">Sign-in is unavailable here. Please try again on the main OpenBee site.</p>
+      )}
 
       {/* Divider + Google — hidden on Vercel preview (unregistered origin) */}
       {showGoogle && (
         <>
-          <div className="flex items-center gap-3 my-5">
+          {otpLogin && <div className="flex items-center gap-3 my-5">
             <div className={t.dividerLine} />
             <span className={`${t.textMuted} text-xs`}>OR</span>
             <div className={t.dividerLine} />
-          </div>
+          </div>}
           {googleError && (
             <p className="text-red-400 text-sm text-center mb-3">
               {googleError}

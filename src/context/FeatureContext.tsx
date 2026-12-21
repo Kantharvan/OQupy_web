@@ -10,6 +10,8 @@ import {
 import { useAuth } from "./AuthContext";
 import { apiRequest } from "@/lib/api/client";
 const Context = createContext({
+  otpLogin: false,
+  resolved: false,
   community: false,
   payments: false,
   hosting: false,
@@ -23,6 +25,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   const identity = isLoading ? "loading" : (user?.id ?? "guest");
   const [snapshot, setSnapshot] = useState<{
     identity: string;
+    otpLogin?: boolean;
     payments?: boolean;
     hosting?: boolean;
     paidHosting?: boolean;
@@ -42,6 +45,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       }
     }, 8_000);
     apiRequest<{
+      otpLogin?: { enabled: boolean; revision: number };
       workshops?: {
         enabled: boolean;
         personal?: boolean;
@@ -63,6 +67,8 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted)
           setSnapshot({
             identity,
+            otpLogin: result?.otpLogin?.enabled === true &&
+              Number.isSafeInteger(result.otpLogin.revision) && result.otpLogin.revision >= 0,
             payments: result?.workshops?.payments === true,
             hosting: result?.workshops?.hosting === true,
             paidHosting:
@@ -101,6 +107,8 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        resolved: snapshot?.identity === identity,
+        otpLogin: snapshot?.identity === identity && snapshot.otpLogin === true,
         hosting: snapshot?.identity === identity && snapshot.workshops === true && snapshot.hosting === true,
         payments:
           snapshot?.identity === identity &&

@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
+import { useFeatures } from "@/context/FeatureContext";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { t } from "@/styles/tokens";
 import { studioReturnPath } from "@/lib/booking/return-path";
@@ -260,10 +261,23 @@ function VerifyOTPContent() {
   );
 }
 
+function VerificationGate() {
+  const { otpLogin, resolved } = useFeatures();
+  const params = useSearchParams();
+  const next = studioReturnPath(params.get("next"));
+  const router = useRouter();
+  useEffect(() => {
+    if (resolved && !otpLogin) {
+      router.replace(next ? "/login?next=" + encodeURIComponent(next) : "/login");
+    }
+  }, [next, otpLogin, resolved, router]);
+  return otpLogin ? <VerifyOTPContent /> : <p role="status">Checking sign-in options…</p>;
+}
+
 export default function VerifyOTPPage() {
   return (
     <Suspense>
-      <VerifyOTPContent />
+      <VerificationGate />
     </Suspense>
   );
 }
