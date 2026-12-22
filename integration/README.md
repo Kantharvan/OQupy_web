@@ -27,3 +27,7 @@ The test asserts the real persisted API result: 1.5 hours × ₹600 = ₹900, Pe
 This test does not intercept API responses or emulate database behavior. It does not verify Google OAuth, SMS delivery or a physical mobile browser. Failure screenshots may contain the local fixture names; traces are disabled to avoid retaining refresh credentials.
 
 The regular fixture suite remains separate. `.github/workflows/integration.yml` now runs the real journeys on PRs, main pushes, nightly and manual dispatch, provided the read-only companion checkout key is configured. See [release verification](../docs/testing.md) for key scope, exact triggers, required checks and rollout order. The expanded roles tests require the companion backend fixture expansion.
+
+## Workshop rehearsal
+
+For the host tools test, use both experiment branches, the migrated disposable database and the loopback fixture described above. Set `OPENBEE_HOST_REHEARSAL=1` alongside `OQUPY_INTEGRATION_FIXTURE` and run `npm run test:integration -- workshop-host`. The test temporarily enables features in the disposable API, creates a free external workshop, joins with a separate browser, opts into contact sharing, reschedules, and checks persistence of arrival. It restores the modes and tester lists. Tear down the fixture after the run. Leave opt-in unset on older server revisions.
