@@ -190,10 +190,10 @@ export function useWorkshop(request: Transport, id: string) {
   const [message, say] = useState("");
   const lock = useRef(false);
   const path = "/workshops/" + id;
-  const { data: w, failed } = useRead<Workshop>(request, path, revision);
+  const { data: w, previous, failed } = useRead<Workshop>(request, path, revision);
   const roster = useRead<Seat[]>(
     request,
-    w?.hosting ? path + "/roster" : "",
+    (w ?? previous)?.hosting && !(w ?? previous)?.draft ? path + "/roster" : "",
     revision,
   );
   function reload() {
@@ -235,6 +235,7 @@ export function useWorkshop(request: Transport, id: string) {
   }
   return {
     w,
+    refreshingTitle: previous?.title,
     failed,
     say,roster,phone,setPhone,consent,allow,clearContact,
     review,

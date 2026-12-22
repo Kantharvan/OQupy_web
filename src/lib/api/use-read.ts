@@ -24,7 +24,8 @@ export function useRead<T>(request: Transport, path: string, revision = 0) {
       });
     return () => c.abort();
   }, [request, path, revision]);
-  return result?.path === path && result.revision === revision
-    ? result
-    : { data: undefined, failed: false };
+  // Never expose stale pass, contact or action data during revalidation.
+  const samePath = !!path && result?.path === path;
+  if (samePath && result.revision === revision) return { ...result, previous: undefined };
+  return { data: undefined, failed: false, previous: samePath ? result.data : undefined };
 }

@@ -96,3 +96,9 @@ Apply the backend migration `202612220001_workshop_tools` before the clients. Ne
 - **Workshop emails** and **Workshop reminders** are independent. Configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SES_REGION and EMAIL_FROM on the API. Set OPENBEE_WEB_ORIGIN to a trusted HTTPS site for links. Confirm SES sending access and verify delivery to a tester inbox before opening to everyone. The API refuses to enable delivery without credentials and sender. Edits supersede old queued notices, schedule future reminder windows and send an update to eligible registrants. Check actual inbox delivery separately from queue acceptance.
 
 For a rehearsal, register a tester more than 24 hours ahead, review the confirmation, then change the external workshop to start in 30 minutes. Verify the updated notice and that the original reminders no longer deliver. Check in one person with a QR and another manually. Retry the same pass and check that the count stays unchanged. Switch each tool off and refresh. Registration, withdrawal for attendees who haven't checked in and the basic roster should still work. No CSV export or automated WhatsApp delivery is included.
+
+## Performance checks
+
+External venue forms skip confirmed booking queries until the host selects that option. Pending publication and registration show progress while the write is locked. After a response the same workshop can show its previous title while refreshing. A known host can refresh details and roster in parallel. Private passes, contacts and controls stay hidden until fresh data arrives. No workshop data is persisted to disk by this flow.
+
+Run `npm test -- workshops.spec.ts` after building the browser test bundle. Delayed responses cover progress, duplicate submissions, roster privacy and the absence of extra venue reads.

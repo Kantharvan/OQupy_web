@@ -184,7 +184,7 @@ function Create() {
   const [error, say] = useState("");
   const [unknown, check] = useState(false);
   const lock = useRef(false);
-  const slots = useRead<Slot[]>(apiRequest, "/workshops/venues");
+  const slots = useRead<Slot[]>(apiRequest, mode === "existing" ? "/workshops/venues" : "");
   const router = useRouter();
   async function publish() {
     if (lock.current) return;
@@ -433,7 +433,7 @@ function Create() {
             : "Publishing opens registration."}
         </p>
         <button className={t.btnPrimary}>
-          {mode === "new" ? "Choose studio time" : "Publish workshop"}
+          {busy && !unknown ? "Publishing…" : mode === "new" ? "Choose studio time" : "Publish workshop"}
         </button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
@@ -458,6 +458,7 @@ function Detail({ id }: { id: string }) {
   const {
     w,
     failed,
+    refreshingTitle,
     roster,phone,setPhone,consent,allow,clearContact,say,
     review,
     setReview,
@@ -488,7 +489,7 @@ function Detail({ id }: { id: string }) {
             </button>
           </>
         ) : (
-          <p>Loading…</p>
+          <p role="status">{refreshingTitle ? `Updating ${refreshingTitle}…` : "Loading…"}</p>
         )
       ) : (
         <>
@@ -567,7 +568,7 @@ function Detail({ id }: { id: string }) {
                 disabled={busy}
                 onClick={confirm}
               >
-                Confirm {actions[review].toLowerCase()}
+                {busy ? (review === "join" ? "Registering…" : "Saving…") : "Confirm " + actions[review].toLowerCase()}
               </button>
               <button
                 disabled={busy}
@@ -610,6 +611,7 @@ function Detail({ id }: { id: string }) {
               <button className={t.link} onClick={reload}>
                 Refresh roster
               </button>
+              {!roster.data && !roster.failed && <p role="status">Loading participants…</p>}
               {roster.failed && <p>Couldn’t load participants.</p>}
               {roster.data && <HostTools key={w.id} w={w} rows={roster.data} reload={reload} say={say}/>}
             </section>
