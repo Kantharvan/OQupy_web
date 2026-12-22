@@ -49,13 +49,15 @@ export function WorkshopPage({
   invite?: Workshop | null;
 }) {
   const { user, isLoading } = useAuth();
-  const { workshops } = useFeatures();
+  const { workshops, resolved } = useFeatures();
+  // Keep the first detail request alive while flags load. Actions still use real access.
+  const detailKey = id && !resolved ? true : workshops;
   return (
     <>
       <SiteHeader hideTabs={!!id && !user} />
       <main
         className="mx-auto w-full max-w-2xl p-5 pb-10 space-y-5 break-words"
-        key={(user?.id ?? "guest") + String(workshops) + (id ?? "")}
+        key={(user?.id ?? "guest") + String(detailKey) + (id ?? "")}
       >
         {invite && !user ? (
           <Invite w={invite} />
@@ -454,7 +456,7 @@ function Poster({ data }: { data: string }) {
 }
 function Detail({ id }: { id: string }) {
   const { user } = useAuth();
-  const { workshops, hosting } = useFeatures();
+  const { workshops, hosting, resolved: accessResolved } = useFeatures();
   const {
     w,
     failed,
@@ -499,7 +501,7 @@ function Detail({ id }: { id: string }) {
           </p>
           <h1 className="text-4xl font-bold tracking-tight">{w.title}</h1>
           <p>Hosted by {w.host}</p>
-          {w.joined && w.pass && !w.cancelled && !w.draft && !w.hosting && (
+          {w.joined && !w.checkedIn && w.pass && !w.cancelled && !w.draft && !w.hosting && (
             <WorkshopPass w={w} pass={w.pass} reload={reload} />
           )}
           <div className="surface-card p-5 space-y-2">
@@ -540,7 +542,7 @@ function Detail({ id }: { id: string }) {
               </p>
             )
           )}
-          {user?.role && !workshops && !w.hosting && !w.joined && w.open && (
+          {user?.role && accessResolved && !workshops && !w.hosting && !w.joined && w.open && (
             <p role="status">
               Registration isn’t available for this account yet.
             </p>

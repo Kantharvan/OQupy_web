@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
@@ -25,6 +25,7 @@ export type Workshop = {
   going: number;
   host: string;
   joined: boolean;
+  checkedIn?: boolean;
   hosting: boolean;
   open: boolean;
   cancelled: boolean;
@@ -84,20 +85,37 @@ export function status(w: Workshop) {
   if (w.draft && !w.cancelled && Date.parse(w.startsAt) > Date.now())
     return w.awaitingApproval ? "Awaiting studio approval" : "Ready to publish";
 
+  if (w.cancelled) return "Cancelled";
+  const start = Date.parse(w.startsAt);
+  if (Date.now() >= start + w.minutes * 60000) return "Past";
+  if (w.joined && w.checkedIn) return "Checked in";
+  if (Date.now() >= start) return "In progress";
+  if (w.joined) return "Registered";
+  if (!w.open) return "Registration closed";
+  if (w.going >= w.capacity) return "Full";
   const remaining = w.capacity - w.going - (w.held ?? 0);
-  return w.cancelled
-    ? "Cancelled"
-    : Date.parse(w.startsAt) <= Date.now()
-      ? "Past"
-      : w.joined
-        ? "Registered"
-        : !w.open
-          ? "Registration closed"
-          : w.going >= w.capacity
-            ? "Full"
-            : remaining <= 0
-              ? "All remaining seats held"
-              : remaining + " spots left";
+  if (remaining <= 0) return "All remaining seats held";
+  return remaining === 1 ? "1 spot left" : remaining + " spots left";
+}
+
+// Mirror the API window for guidance. The server authorizes each arrival.
+export function useCheckInWindow(w: Workshop) {
+  const start = Date.parse(w.startsAt);
+  const opens = start - 3600000;
+  const ends = start + w.minutes * 60000;
+  const [now, setNow] = useState(() => Date.now());
+  const next = now < opens ? opens : ends;
+  useEffect(() => {
+    if (!w.attendance || w.cancelled || now >= ends) return;
+    // Long delays can overflow native timer limits.
+    const delay = Math.min(86400000, Math.max(1, next - Date.now()));
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [ends, next, now, w.attendance, w.cancelled]);
+  if (!w.attendance || w.cancelled) return { available: false };
+  if (now < opens) return { available: false, note: "Check-in opens " + when(new Date(opens).toISOString()) };
+  if (now >= ends) return { available: false, note: "Check-in has ended." };
+  return { available: true, note: "Check-in is open. Scan a pass or find a participant by name." };
 }
 export const price = (fee: number) =>
   fee ? "₹" + fee + " per person" : "Free";
@@ -179,9 +197,9 @@ export function options(w: Workshop, enabled: boolean): ActionName[] {
       ...(w.open ? ["close" as const] : enabled ? ["open" as const] : []),
       "cancel",
     ];
-  if (w.joined) return ["leave"];
+  if (w.joined) return w.checkedIn ? [] : ["leave"];
   if (w.fee > 0) return [];
-  return enabled && w.open && w.going < w.capacity ? ["join"] : [];
+  return enabled && w.open && w.going + (w.held ?? 0) < w.capacity ? ["join"] : [];
 }
 export function useWorkshop(request: Transport, id: string) {
   const [revision, refresh] = useState(0);

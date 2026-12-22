@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/api/client";
 import {
   labels,
   useHostTools,
+  useCheckInWindow,
   when,
   type Workshop,
   type Seat,
@@ -114,7 +115,7 @@ export function HostTools({
   say: (msg: string) => void;
 }) {
   const h = useHostTools(w, rows, apiRequest, reload, say);
-  const attendance = w.attendance && !w.cancelled;
+  const { available: attendance, note } = useCheckInWindow(w);
   return (
     <div className="space-y-4">
       {w.editRevision !== undefined && !h.count && (
@@ -199,12 +200,9 @@ export function HostTools({
           <h3 className="font-bold text-lg">
             {h.count} checked in · {rows.length - h.count} remaining
           </h3>
+          {note && <p className="text-sm">{note}</p>}
           {attendance && (
             <>
-              <p className="text-sm">
-                Check-in opens one hour before the workshop. Scanning a pass
-                records arrival.
-              </p>
               {h.scanning ? (
                 <Scanner
                   read={(passId) => void h.check({ passId })}
