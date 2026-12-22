@@ -4,7 +4,7 @@ const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
   const state = {
-    writes: [] as string[],
+    writes: [] as string[], tools:false, checked:false, contact:undefined as unknown,
     joined: false,
     passEnabled: false,
     open: true,
@@ -88,7 +88,20 @@ async function setup(page: Page, role = "student", enabled = true) {
             : "https://rzp.io/i/fixture",
         });
       }
+      if(path.endsWith('/check-in')){
+        expect(route.request().postDataJSON()).toEqual({attendanceId:id});
+        state.writes.push('check-in');
+        if(state.fail)return send({},409);
+        state.checked=true;
+        return send({name:'Asha',alreadyCheckedIn:false});
+      }
+      if(path.endsWith('/details')){
+        state.publication=route.request().postDataJSON();
+        state.writes.push('edit');return send({revision:1});
+      }
       const item = {
+        external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
+        contactAllowed:state.tools && role==='student',
         publicLink: state.publicLink,
         id,
         title: "Jazz basics",
@@ -127,7 +140,7 @@ async function setup(page: Page, role = "student", enabled = true) {
       if (path.endsWith("/roster"))
         return send([
           {
-            joinedAt: item.startsAt,
+            attendanceId:state.tools?id:undefined,checkedInAt:state.checked?item.startsAt:null,joinedAt: item.startsAt,
             student: { name: "Asha", email: "asha@example.test" },
           },
         ]);
@@ -142,6 +155,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         );
       if (path === "/workshops/" + id) {
         if (route.request().method() === "PATCH") {
+          state.contact=route.request().postDataJSON().contact;
           const { action } = route.request().postDataJSON();
           state.writes.push(action);
           if (state.fail) return send({}, 409);
@@ -655,5 +669,143 @@ test("public registration does not grant an unlisted instructor hosting controls
   await expect(page.getByText("Publish workshop")).toHaveCount(0);
   await page.goto(detail);
   await expect(page.getByText("Host a workshop")).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("host searches and confirms a single manual arrival", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  await page.goto(detail);
+  const search = page.getByLabel("Find a participant");
+  await search.fill("missing");
+  await expect(page.getByText("No matching participants.")).toBeVisible();
+  await search.fill("ash");
+  await click(page, "Check in Asha");
+  expect(state.writes).toEqual([]);
+  await click(page, "Confirm check-in");
+  await expect(page.getByText("1 checked in · 0 remaining")).toBeVisible();
+  expect(state.writes).toEqual(["check-in"]);
+  await expect(page.getByRole("button", { name: "Check in Asha" })).toHaveCount(
+    0,
+  );
+});
+test("review a free edit before submitting shared IST and revision", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  await page.goto(detail);
+  await click(page, "Edit workshop");
+  await page
+    .getByLabel("Workshop title", { exact: true })
+    .fill("New jazz workshop");
+  await click(page, "Review changes");
+  expect(state.writes).toEqual([]);
+  await click(page, "Save changes");
+  await expect(page.getByText(/Workshop updated/)).toBeVisible();
+  expect(state.publication).toMatchObject({
+    title: "New jazz workshop",
+    startsAt: "2035-01-10T11:30:00.000Z",
+    revision: 0,
+  });
+  expect(state.publication).not.toHaveProperty("fee");
+});
+test("a failed check-in never claims an arrival", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  state.fail = true;
+  await page.goto(detail);
+  await click(page, "Check in Asha");
+  await click(page, "Confirm check-in");
+  await expect(page.getByText(/Check-in not confirmed/)).toBeVisible();
+  await expect(page.getByText("0 checked in · 1 remaining")).toBeVisible();
+  expect(state.writes).toEqual(["check-in"]);
+});
+test("existing host screens hide new actions by default", async ({ page }) => {
+  await setup(page, "instructor");
+  await page.goto(detail);
+  await expect(page.getByText(/asha@example.test/)).toBeVisible();
+  for (const name of ["Scan QR pass", "Check in Asha", "Edit workshop"])
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+});
+test("contact sharing is optional and needs a valid number", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.tools = true;
+  await page.goto(detail);
+  await click(page, "Register");
+  await expect(page.getByLabel("WhatsApp number", { exact: true })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
+    .click();
+  await click(page, "Confirm register");
+  expect(state.writes).toEqual([]);
+  await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
+  await click(page, "Confirm register");
+  await expect(page.getByText(/Registration confirmed/)).toBeVisible();
+  expect(state.contact).toEqual({ consent: true, whatsapp: "+919876543210" });
+});
+
+test("scanning a real QR image submits only its pass ID once and stops the camera", async ({
+  page,
+}) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  await page.route("**/workshops/" + id + "/check-in", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ passId: id });
+    state.writes.push("scan");
+    state.checked = true;
+    return route.fulfill({ json: { name: "Asha", alreadyCheckedIn: false } });
+  });
+  await page.route("**/pass-fixture.png", (route) =>
+    route.fulfill({ path: "tests/workshop-pass.png" }),
+  );
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        const image = new window.Image();
+        image.src = "/pass-fixture.png";
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 320;
+        const ctx = canvas.getContext("2d")!;
+        const stream = canvas.captureStream(15);
+        const tick = window.setInterval(() => {
+          if (!stream.active) {
+            window.clearInterval(tick);
+            document.body.dataset.camera = "stopped";
+            return;
+          }
+          ctx.drawImage(image, 0, 0);
+        }, 75);
+        return stream;
+      },
+    });
+  });
+  await page.goto(detail);
+  await click(page, "Scan QR pass");
+  await expect(page.getByText("1 checked in · 0 remaining")).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-camera", "stopped");
+  expect(state.writes).toEqual(["scan"]);
+});
+test("camera denial leaves manual check-in available", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        throw new Error("denied");
+      },
+    }),
+  );
+  await page.goto(detail);
+  await click(page, "Scan QR pass");
+  await expect(page.getByText(/Camera unavailable/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Check in Asha" }),
+  ).toBeEnabled();
   expect(state.writes).toEqual([]);
 });
