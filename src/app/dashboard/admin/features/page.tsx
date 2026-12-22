@@ -24,6 +24,9 @@ const featureNames: Record<string, string> = {
   community: "Community",
   otp_login: "Phone OTP",
   workshops: "Workshops",
+  workshop_attendance:"Workshop attendance",
+  workshop_editing:"Workshop editing",
+  workshop_contacts:"Workshop WhatsApp",
   workshop_passes: "Workshop passes",
   workshop_emails: "Workshop emails",
   workshop_reminders: "Workshop reminders",
@@ -34,6 +37,9 @@ const featureNames: Record<string, string> = {
 const workshopNotes: Record<string, string> = {
   otp_login: "Show phone sign-in alongside Google. Configure SMS delivery first. Turning this off also stops verification of outstanding codes.",
   workshops: "Everyone opens attendance. Only the selected host may publish workshops or public studio events. Select no host to pause publishing.",
+  workshop_attendance:"Allow the designated host to search and check in participants from one hour before start. QR requires enabled attendee passes.",
+  workshop_editing:"Edit upcoming free workshops until check-in starts. Registered students receive changes only when workshop emails are enabled.",
+  workshop_contacts:"Allow optional contact sharing on free registration. Include both host and students for tests. Turning this off hides numbers.",
   workshop_passes:
     "Show registered attendees a private QR pass and calendar options. A pass does not record attendance.",
   workshop_emails:
