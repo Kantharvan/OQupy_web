@@ -10,7 +10,6 @@ import { studioReturnPath } from "@/lib/booking/return-path";
 import { sendOTP, verifyOTP } from "@/lib/api/auth";
 import { useAuth } from "@/context/AuthContext";
 
-const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -22,7 +21,10 @@ function VerifyOTPContent({ phone }: { phone: string }) {
   const [isResending, setIsResending] = useState(false);
   const masked = phone.length >= 4 ? `+91 ••••••${phone.slice(-4)}` : "+91";
 
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [digits, setDigits] = useState(() =>
+    sessionStorage.getItem("openbee.otpLength") === "4" ? 4 : 6,
+  );
+  const [otp, setOtp] = useState<string[]>(Array(digits).fill(""));
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
   const [resendCycle, setResendCycle] = useState(0);
   const canResend = countdown === 0;
@@ -66,9 +68,9 @@ function VerifyOTPContent({ phone }: { phone: string }) {
   }, [phone]);
 
   const handleChange = useCallback((index: number, value: string) => {
-    if (/^\d{6}$/.test(value)) {
+    if (value.length === digits && /^\d+$/.test(value)) {
       setOtp(value.split(""));
-      inputRefs.current[OTP_LENGTH - 1]?.focus();
+      inputRefs.current[digits - 1]?.focus();
       return;
     }
     const digit = value.replace(/\D/g, "").slice(-1);
@@ -77,8 +79,8 @@ function VerifyOTPContent({ phone }: { phone: string }) {
       next[index] = digit;
       return next;
     });
-    if (digit && index < OTP_LENGTH - 1) inputRefs.current[index + 1]?.focus();
-  }, []);
+    if (digit && index < digits - 1) inputRefs.current[index + 1]?.focus();
+  }, [digits]);
 
   const handleKeyDown = useCallback(
     (index: number, e: React.KeyboardEvent) => {
@@ -90,28 +92,20 @@ function VerifyOTPContent({ phone }: { phone: string }) {
 
   const handlePaste = useCallback((e: React.ClipboardEvent) => {
     e.preventDefault();
-    const digits = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, OTP_LENGTH)
-      .split("");
-    setOtp((prev) => {
-      const next = [...prev];
-      digits.forEach((d, i) => {
-        next[i] = d;
-      });
-      return next;
-    });
-    inputRefs.current[Math.min(digits.length, OTP_LENGTH - 1)]?.focus();
-  }, []);
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
+    if (!pasted || pasted.length > digits) return;
+    setOtp(Array.from({length: digits}, (_, index) => pasted[index] ?? ""));
+    inputRefs.current[Math.min(pasted.length, digits - 1)]?.focus();
+  }, [digits]);
 
   async function handleResend() {
     if (!canResend || isResending || isSubmitting) return;
     setIsResending(true);
     setError(null);
     try {
-      await sendOTP(phone);
-      setOtp(Array(OTP_LENGTH).fill(""));
+      const length = await sendOTP(phone);
+      setDigits(length);
+      setOtp(Array(length).fill(""));
       setCountdown(RESEND_SECONDS);
       setResendCycle((cycle) => cycle + 1);
       setDevOtp(null);
@@ -130,7 +124,7 @@ function VerifyOTPContent({ phone }: { phone: string }) {
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     const code = otp.join("");
-    if (code.length < OTP_LENGTH || isSubmitting || isResending) return;
+    if (code.length < digits || isSubmitting || isResending) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -161,7 +155,7 @@ function VerifyOTPContent({ phone }: { phone: string }) {
     }
   }
 
-  const filled = otp.join("").length === OTP_LENGTH;
+  const filled = otp.join("").length === digits;
 
   return (
     <AuthShell
@@ -177,15 +171,15 @@ function VerifyOTPContent({ phone }: { phone: string }) {
           <span>OTP: {devOtp}</span>
           <button
             onClick={() => {
-              const digits = devOtp.split("");
+              const devDigits = devOtp.split("");
               setOtp((prev) => {
                 const next = [...prev];
-                digits.forEach((d, i) => {
+                devDigits.forEach((d, i) => {
                   next[i] = d;
                 });
                 return next;
               });
-              inputRefs.current[OTP_LENGTH - 1]?.focus();
+              inputRefs.current[digits - 1]?.focus();
             }}
             className="ml-1 underline text-xs opacity-80 hover:opacity-100"
           >
@@ -212,7 +206,7 @@ function VerifyOTPContent({ phone }: { phone: string }) {
               type="text"
               inputMode="numeric"
               autoComplete={i === 0 ? "one-time-code" : "off"}
-              maxLength={i === 0 ? OTP_LENGTH : 1}
+              maxLength={i === 0 ? digits : 1}
               disabled={isSubmitting || isResending}
               value={digit}
               onChange={(e) => handleChange(i, e.target.value)}
@@ -225,7 +219,7 @@ function VerifyOTPContent({ phone }: { phone: string }) {
         {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
 
         <p className={`${t.textMuted} text-sm text-center`}>
-          Use the latest 6-digit SMS code within 10 minutes.
+          Use the latest {digits}-digit SMS code within 10 minutes.
         </p>
 
         <button
