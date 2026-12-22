@@ -224,6 +224,16 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
   page,
 }) => {
   const state = await setup(page, "instructor");
+  let venueRequests = 0;
+  let resume!: () => void;
+  const blocked = new Promise<void>((resolve) => { resume = resolve; });
+  page.on('request', (r) => {
+    if (r.url().endsWith('/workshops/venues')) venueRequests++;
+  });
+  await page.route('**/workshops', async (route) => {
+    if (route.request().method() === 'POST') await blocked;
+    await route.fallback();
+  });
   await page.goto("/workshops");
   await click(page, "Host a workshop");
   for (const [name, v] of [
@@ -237,6 +247,12 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
   ])
     await page.getByLabel(name).fill(v);
   await click(page, "Publish workshop");
+  try {
+    await expect(page.getByText('Publishing…', { exact: true })).toBeVisible();
+    expect(venueRequests).toBe(0);
+  } finally {
+    resume();
+  }
   await expect(page.getByText(/asha@example.test/)).toBeVisible();
   expect(state.publication).toMatchObject({
     venue: "Community Hall",
@@ -808,4 +824,53 @@ test("camera denial leaves manual check-in available", async ({ page }) => {
     page.getByRole("button", { name: "Check in Asha" }),
   ).toBeEnabled();
   expect(state.writes).toEqual([]);
+});
+
+test('registration shows pending feedback without claiming success or repeating the write', async ({ page }) => {
+  const state = await setup(page);
+  let resume!: () => void;
+  const blocked = new Promise<void>((resolve) => { resume = resolve; });
+  await page.route('**/workshops/' + id, async (route) => {
+    if (route.request().method() === 'PATCH') await blocked;
+    await route.fallback();
+  });
+  await page.goto(detail);
+  await click(page, 'Register');
+  await click(page, 'Confirm register');
+  try {
+    await expect(page.getByText('Registering…', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Registration confirmed/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Confirm register' })).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(page.getByText(/Registration confirmed/)).toBeVisible();
+  expect(state.writes).toEqual(['join']);
+});
+
+test('host refresh starts roster in parallel and hides old participant data', async ({ page }) => {
+  await setup(page, 'instructor');
+  await page.goto(detail);
+  const attendee = page.getByText(/asha@/).first();
+  await expect(attendee).toBeVisible();
+  let resume!: () => void;
+  const blocked = new Promise<void>((resolve) => { resume = resolve; });
+  let rosterRequests = 0;
+  await page.route('**/workshops/' + id, async (route) => {
+    await blocked;
+    await route.fallback();
+  });
+  page.on('request', (r) => {
+    if (r.url().endsWith('/roster')) rosterRequests++;
+  });
+  await click(page, 'Refresh roster');
+  try {
+    await expect(page.getByText('Updating Jazz basics…')).toBeVisible();
+    await expect.poll(() => rosterRequests).toBe(1);
+    await expect(attendee).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(attendee).toBeVisible();
+  expect(rosterRequests).toBe(1);
 });
