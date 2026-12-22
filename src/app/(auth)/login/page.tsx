@@ -20,7 +20,7 @@ function LoginContent() {
   const router = useRouter();
   const { setUser } = useAuth();
   const { otpLogin, resolved } = useFeatures();
-  const isReady = otpLogin && phone.length === 10;
+  const isReady = otpLogin && /^[6-9]\d{9}$/.test(phone);
   // Google Sign-In is origin-restricted; Vercel preview URLs aren't whitelisted in Google Cloud Console.
   const showGoogle =
     !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID &&
@@ -33,8 +33,9 @@ function LoginContent() {
     setOtpError(null);
     try {
       await sendOTP(phone);
+      sessionStorage.setItem("openbee.pendingPhone", phone);
       router.push(
-        `/verify-otp?phone=${encodeURIComponent(phone)}${next ? `&next=${encodeURIComponent(next)}` : ""}`,
+        `/verify-otp${next ? `?next=${encodeURIComponent(next)}` : ""}`,
       );
     } catch (err) {
       setOtpError(
@@ -101,6 +102,7 @@ function LoginContent() {
             aria-label="Phone number"
             autoComplete="tel-national"
             inputMode="numeric"
+            disabled={isSending}
             type="tel"
             placeholder="Enter your phone number"
             value={phone}
@@ -110,6 +112,9 @@ function LoginContent() {
             className={`min-w-0 flex-1 bg-transparent ${t.textPrimary} placeholder:text-text-muted text-sm outline-none`}
           />
         </div>
+        <p className={`${t.textSecondary} text-sm`}>
+          {phone.length === 10 && !isReady ? "Enter a valid Indian mobile number." : "We’ll text you a sign-in code. Already use Google? Continue with Google to keep your account."}
+        </p>
         {otpError && (
           <p className="text-red-400 text-sm text-center">{otpError}</p>
         )}

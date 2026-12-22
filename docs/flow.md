@@ -82,3 +82,8 @@ Deploy the companion backend with the hosting capability first. In Workshops →
 ## Phone sign-in rollout
 
 Admin → Features → Phone OTP controls the optional SMS form. Google remains independent. Only Everyone and Off are supported because no account is known at sign-in. The API checks SMS configuration and enforces the switch for both requests and verification. Missing or malformed otpLogin data hides the phone form. Direct verification links return to login with the validated booking or workshop destination and no phone parameter. Phone verification does not opt users into outreach or group invitations.
+
+
+Phone sign-in uses OpenBee’s server-side MSG91 widget integration. The pending phone stays in tab session storage across refreshes. Verification URLs omit it. Success, Back to Login or a disabled verification gate clears the pending number. Enter or paste the four-digit widget code (six digits for legacy SMS) within ten minutes. Resend becomes available after 30 seconds. The API enforces cooldowns and validates the verified identity. No provider tokens enter the browser.
+
+[SMS verification preview](phone-login.png) from the local integration build with simulated delivery.

@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       { timeout: 5000 }
     ).toString().trim();
 
-    if (!otp) {
+    if (!/^\d{6}$/.test(otp)) {
       return NextResponse.json({ otp: null }, { status: 200 });
     }
     return NextResponse.json({ otp });

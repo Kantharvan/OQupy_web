@@ -10,20 +10,21 @@ import { studioReturnPath } from "@/lib/booking/return-path";
 import { sendOTP, verifyOTP } from "@/lib/api/auth";
 import { useAuth } from "@/context/AuthContext";
 
-const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
 const IS_DEV = process.env.NODE_ENV === "development";
 
-function VerifyOTPContent() {
+function VerifyOTPContent({ phone }: { phone: string }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { setUser } = useAuth();
-  const phone = searchParams.get("phone") ?? "";
   const next = studioReturnPath(searchParams.get("next"));
   const [isResending, setIsResending] = useState(false);
   const masked = phone.length >= 4 ? `+91 ••••••${phone.slice(-4)}` : "+91";
 
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [digits, setDigits] = useState(() =>
+    sessionStorage.getItem("openbee.otpLength") === "4" ? 4 : 6,
+  );
+  const [otp, setOtp] = useState<string[]>(Array(digits).fill(""));
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
   const [resendCycle, setResendCycle] = useState(0);
   const canResend = countdown === 0;
@@ -67,14 +68,19 @@ function VerifyOTPContent() {
   }, [phone]);
 
   const handleChange = useCallback((index: number, value: string) => {
+    if (value.length === digits && /^\d+$/.test(value)) {
+      setOtp(value.split(""));
+      inputRefs.current[digits - 1]?.focus();
+      return;
+    }
     const digit = value.replace(/\D/g, "").slice(-1);
     setOtp((prev) => {
       const next = [...prev];
       next[index] = digit;
       return next;
     });
-    if (digit && index < OTP_LENGTH - 1) inputRefs.current[index + 1]?.focus();
-  }, []);
+    if (digit && index < digits - 1) inputRefs.current[index + 1]?.focus();
+  }, [digits]);
 
   const handleKeyDown = useCallback(
     (index: number, e: React.KeyboardEvent) => {
@@ -86,28 +92,20 @@ function VerifyOTPContent() {
 
   const handlePaste = useCallback((e: React.ClipboardEvent) => {
     e.preventDefault();
-    const digits = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, OTP_LENGTH)
-      .split("");
-    setOtp((prev) => {
-      const next = [...prev];
-      digits.forEach((d, i) => {
-        next[i] = d;
-      });
-      return next;
-    });
-    inputRefs.current[Math.min(digits.length, OTP_LENGTH - 1)]?.focus();
-  }, []);
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
+    if (!pasted || pasted.length > digits) return;
+    setOtp(Array.from({length: digits}, (_, index) => pasted[index] ?? ""));
+    inputRefs.current[Math.min(pasted.length, digits - 1)]?.focus();
+  }, [digits]);
 
   async function handleResend() {
-    if (!canResend || isResending) return;
+    if (!canResend || isResending || isSubmitting) return;
     setIsResending(true);
     setError(null);
     try {
-      await sendOTP(phone);
-      setOtp(Array(OTP_LENGTH).fill(""));
+      const length = await sendOTP(phone);
+      setDigits(length);
+      setOtp(Array(length).fill(""));
       setCountdown(RESEND_SECONDS);
       setResendCycle((cycle) => cycle + 1);
       setDevOtp(null);
@@ -126,13 +124,14 @@ function VerifyOTPContent() {
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     const code = otp.join("");
-    if (code.length < OTP_LENGTH || isSubmitting) return;
+    if (code.length < digits || isSubmitting || isResending) return;
 
     setIsSubmitting(true);
     setError(null);
 
     try {
       const { user, isNewUser } = await verifyOTP(phone, code);
+      sessionStorage.removeItem("openbee.pendingPhone");
       setUser(user);
 
       if (isNewUser || !user.role) {
@@ -156,7 +155,7 @@ function VerifyOTPContent() {
     }
   }
 
-  const filled = otp.join("").length === OTP_LENGTH;
+  const filled = otp.join("").length === digits;
 
   return (
     <AuthShell
@@ -172,15 +171,15 @@ function VerifyOTPContent() {
           <span>OTP: {devOtp}</span>
           <button
             onClick={() => {
-              const digits = devOtp.split("");
+              const devDigits = devOtp.split("");
               setOtp((prev) => {
                 const next = [...prev];
-                digits.forEach((d, i) => {
+                devDigits.forEach((d, i) => {
                   next[i] = d;
                 });
                 return next;
               });
-              inputRefs.current[OTP_LENGTH - 1]?.focus();
+              inputRefs.current[digits - 1]?.focus();
             }}
             className="ml-1 underline text-xs opacity-80 hover:opacity-100"
           >
@@ -206,7 +205,9 @@ function VerifyOTPContent() {
               aria-label={`Code digit ${i + 1}`}
               type="text"
               inputMode="numeric"
-              maxLength={1}
+              autoComplete={i === 0 ? "one-time-code" : "off"}
+              maxLength={i === 0 ? digits : 1}
+              disabled={isSubmitting || isResending}
               value={digit}
               onChange={(e) => handleChange(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(i, e)}
@@ -215,15 +216,15 @@ function VerifyOTPContent() {
           ))}
         </div>
 
-        {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+        {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
 
         <p className={`${t.textMuted} text-sm text-center`}>
-          Enter the 6-digit code we sent you.
+          Use the latest {digits}-digit SMS code within 10 minutes.
         </p>
 
         <button
           type="submit"
-          disabled={!filled || isSubmitting}
+          disabled={!filled || isSubmitting || isResending}
           className={`w-full h-13 ${t.btnPrimary}`}
         >
           {isSubmitting ? "Verifying…" : "Verify OTP"}
@@ -236,7 +237,7 @@ function VerifyOTPContent() {
         </p>
         <button
           onClick={handleResend}
-          disabled={!canResend || isResending}
+          disabled={!canResend || isResending || isSubmitting}
           className={`mt-1 text-sm font-medium transition-colors ${
             canResend
               ? `${t.brandText} hover:text-brand-soft`
@@ -252,6 +253,7 @@ function VerifyOTPContent() {
       </div>
 
       <Link
+        onClick={() => sessionStorage.removeItem("openbee.pendingPhone")}
         href={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`}
         className={`mt-6 flex items-center gap-1 ${t.link} text-sm font-medium`}
       >
@@ -264,14 +266,20 @@ function VerifyOTPContent() {
 function VerificationGate() {
   const { otpLogin, resolved } = useFeatures();
   const params = useSearchParams();
+  const [phone] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const value = sessionStorage.getItem("openbee.pendingPhone") ?? "";
+    return /^[6-9]\d{9}$/.test(value) ? value : "";
+  });
   const next = studioReturnPath(params.get("next"));
   const router = useRouter();
   useEffect(() => {
-    if (resolved && !otpLogin) {
+    if (resolved && (!otpLogin || !phone)) {
+      sessionStorage.removeItem("openbee.pendingPhone");
       router.replace(next ? "/login?next=" + encodeURIComponent(next) : "/login");
     }
-  }, [next, otpLogin, resolved, router]);
-  return otpLogin ? <VerifyOTPContent /> : <p role="status">Checking sign-in options…</p>;
+  }, [next, otpLogin, resolved, router, phone]);
+  return otpLogin && phone ? <VerifyOTPContent phone={phone} /> : <p role="status">Checking sign-in options…</p>;
 }
 
 export default function VerifyOTPPage() {

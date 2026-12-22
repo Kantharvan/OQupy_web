@@ -15,11 +15,14 @@ type AuthResponse = {
   isNewUser: boolean;
 };
 
-export async function sendOTP(phone: string): Promise<void> {
-  await apiRequest("/auth/send-otp", {
+export async function sendOTP(phone: string): Promise<4 | 6> {
+  const result = await apiRequest<{otpLength?: number}>("/auth/send-otp", {
     method: "POST",
     body: { phone },
   });
+  const digits = result?.otpLength === 4 ? 4 : 6;
+  sessionStorage.setItem("openbee.otpLength", String(digits));
+  return digits;
 }
 
 export async function verifyOTP(phone: string, otp: string): Promise<AuthResponse> {

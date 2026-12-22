@@ -250,8 +250,9 @@ test("narrow layouts keep all content within the viewport", async ({
     "/studios",
     studioURL,
     "/login",
-    "/verify-otp?phone=9999900000",
+    "/verify-otp",
   ]) {
+    if (url === "/verify-otp") await page.evaluate(() => sessionStorage.setItem("openbee.pendingPhone", "9999900000"));
     await page.goto(url);
     await expect(page.locator("main")).toBeVisible();
     await expect(page.getByRole("link", { name: "OpenBee home" })).toBeVisible();
