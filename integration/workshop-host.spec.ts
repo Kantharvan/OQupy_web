@@ -25,6 +25,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
     Authorization: "Bearer " + (await auth.json()).accessToken,
   };
   const attendee = await browser.newPage({ baseURL: "http://127.0.0.1:3101" });
+  const guest = await browser.newPage();
   const setup = async (p: Page, role: string) => {
     await p.route("**/*", (route) => {
       const url = new URL(route.request().url());
@@ -32,6 +33,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
         ? route.continue()
         : route.abort();
     });
+    if (!role) return;
     await p.addInitScript(
       (token) => localStorage.setItem("oqupy_refresh", token),
       account(role).refresh,
@@ -65,6 +67,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
     }
     await setup(page, "studio_owner");
     await setup(attendee, "student");
+    await setup(guest, "");
     const click = (p: Page, name: string) =>
       p.getByRole("button", { name, exact: true }).click();
     const ist = new Date(Date.now() + 19800000 + 30 * 60000).toISOString();
@@ -75,7 +78,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
       ["Category", "Dance"],
       ["About this workshop", "Bring water"],
       ["Venue name", "Rehearsal hall"],
-      ["Seats", "8"],
+      ["Seats", "1"],
       ["Date (", ist.slice(0, 10)],
       ["Start in IST", ist.slice(11, 16)],
     ]) {
@@ -85,7 +88,27 @@ test("free workshop with real registration, reschedule and arrival", async ({
     await expect(
       page.getByRole("button", { name: "Refresh roster" }),
     ).toBeVisible();
+    await guest.goto(page.url());
+    const login = guest.getByRole("link", { name: "Sign in to register" });
+    await expect(login).toHaveAttribute(
+      "href",
+      "/login?next=" + encodeURIComponent(new URL(page.url()).pathname),
+    );
     await attendee.goto(page.url());
+    await click(attendee, "Register");
+    await click(attendee, "Confirm register");
+    await expect(attendee.getByText("Your workshop pass")).toBeVisible();
+    await guest.reload();
+    await expect(guest.getByText("Full", { exact: true })).toBeVisible();
+    await expect(login).toHaveCount(0);
+    await click(attendee, "Withdraw");
+    await click(attendee, "Confirm withdraw");
+    await expect(
+      attendee.getByRole("button", { name: "Register", exact: true }),
+    ).toBeVisible();
+    await expect(attendee.getByText("Your workshop pass")).toHaveCount(0);
+    await guest.reload();
+    await expect(login).toBeVisible();
     await click(attendee, "Register");
     await attendee.getByRole("checkbox", { name: /Share my WhatsApp/ }).check();
     await attendee
@@ -112,15 +135,45 @@ test("free workshop with real registration, reschedule and arrival", async ({
     await expect(
       attendee.getByText("Updated dance rehearsal", { exact: true }).first(),
     ).toBeVisible();
-    await page.getByRole("button", { name: /^Check in / }).click();
-    await click(page, "Confirm check-in");
+    // Feed the real attendee pass through the browser scanner. Only camera hardware is simulated.
+    const qr = await attendee
+      .getByAltText("Private workshop QR code")
+      .getAttribute("src");
+    if (!qr?.startsWith("data:image/png;base64,")) throw Error("Missing pass");
+    await page.evaluate((src) => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: async () => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const stream = canvas.captureStream(15);
+          const timer = window.setInterval(() => {
+            if (!stream.active) window.clearInterval(timer);
+            else canvas.getContext("2d")!.drawImage(image, 0, 0);
+          }, 75);
+          return stream;
+        },
+      });
+    }, qr);
+    await click(page, "Scan QR pass");
     await page.getByText("1 checked in · 0 remaining").waitFor();
+    await click(attendee, "Refresh pass");
+    await expect(
+      attendee.getByText("Checked in", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      attendee.getByRole("button", { name: "Withdraw" }),
+    ).toHaveCount(0);
     await page.reload();
     await expect(page.getByText("1 checked in · 0 remaining")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Edit workshop" }),
     ).toHaveCount(0);
   } finally {
+    await guest.close();
     await attendee.close();
     for (const [url, { mode, testerIds }] of saved) {
       const current = await (await request.get(url, { headers })).json();

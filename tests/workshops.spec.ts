@@ -6,6 +6,7 @@ async function setup(page: Page, role = "student", enabled = true) {
   const state = {
     writes: [] as string[], tools:false, checked:false, contact:undefined as unknown,
     joined: false,
+    startsAt: "2035-01-10T11:30:00Z",
     passEnabled: false,
     open: true,
     fail: false,
@@ -114,7 +115,8 @@ async function setup(page: Page, role = "student", enabled = true) {
         going: state.full ? 8 : 1,
         host: "Host",
         venue: "Community Hall",
-        startsAt: "2035-01-10T11:30:00Z",
+        startsAt: state.startsAt,
+        checkedIn: state.joined && state.checked,
         minutes: 90,
         open: state.open,
         hosting: role === "instructor",
@@ -691,6 +693,7 @@ test("public registration does not grant an unlisted instructor hosting controls
 test("host searches and confirms a single manual arrival", async ({ page }) => {
   const state = await setup(page, "instructor");
   state.tools = true;
+  await page.clock.setFixedTime(new Date("2035-01-10T11:00:00Z"));
   await page.goto(detail);
   const search = page.getByLabel("Find a participant");
   await search.fill("missing");
@@ -729,6 +732,7 @@ test("review a free edit before submitting shared IST and revision", async ({
 test("a failed check-in never claims an arrival", async ({ page }) => {
   const state = await setup(page, "instructor");
   state.tools = true;
+  await page.clock.setFixedTime(new Date("2035-01-10T11:00:00Z"));
   state.fail = true;
   await page.goto(detail);
   await click(page, "Check in Asha");
@@ -770,6 +774,7 @@ test("scanning a real QR image submits only its pass ID once and stops the camer
 }) => {
   const state = await setup(page, "instructor");
   state.tools = true;
+  await page.clock.setFixedTime(new Date("2035-01-10T11:00:00Z"));
   await page.route("**/workshops/" + id + "/check-in", (route) => {
     expect(route.request().postDataJSON()).toEqual({ passId: id });
     state.writes.push("scan");
@@ -810,6 +815,7 @@ test("scanning a real QR image submits only its pass ID once and stops the camer
 test("camera denial leaves manual check-in available", async ({ page }) => {
   const state = await setup(page, "instructor");
   state.tools = true;
+  await page.clock.setFixedTime(new Date("2035-01-10T11:00:00Z"));
   await page.addInitScript(() =>
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
       value: async () => {
@@ -873,4 +879,69 @@ test('host refresh starts roster in parallel and hides old participant data', as
   }
   await expect(attendee).toBeVisible();
   expect(rosterRequests).toBe(1);
+});
+
+test("an arrival replaces withdrawal and the private QR after refresh", async ({ page }) => {
+  const state = await setup(page);
+  state.joined = state.passEnabled = true;
+  await page.goto(detail);
+  await expect(page.getByText("Your workshop pass")).toBeVisible();
+  state.checked = true;
+  await click(page, "Refresh pass");
+  await expect(page.getByText("Checked in", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+  await expect(page.getByText("Your workshop pass")).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("host arrival controls follow the check-in window without a reload", async ({ page }) => {
+  const state = await setup(page, "instructor");
+  state.tools = true;
+  await page.clock.install({ time: new Date("2035-01-10T10:29:00Z") });
+  await page.goto(detail);
+  await expect(page.getByText(/Check-in opens .*IST/)).toBeVisible();
+  const scan = page.getByText("Scan QR pass", { exact: true });
+  const manual = page.getByRole("button", { name: "Check in Asha" });
+  await expect(scan).toHaveCount(0);
+  await expect(manual).toHaveCount(0);
+  await page.clock.fastForward(61000);
+  await expect(scan).toBeVisible();
+  await expect(manual).toBeVisible();
+  await page.clock.fastForward(150 * 60000);
+  await expect(page.getByText("Check-in has ended.")).toBeVisible();
+  await expect(scan).toHaveCount(0);
+  await expect(manual).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("a workshop in progress is not past and no longer accepts joins", async ({ page }) => {
+  await setup(page);
+  await page.clock.setFixedTime(new Date("2035-01-10T11:30:00Z"));
+  await page.goto(detail);
+  await expect(page.getByText("In progress", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
+});
+
+test('late feature flags unlock registration without fetching details twice', async ({ page }) => {
+  await setup(page);
+  let resume!: () => void;
+  const blocked = new Promise<void>((resolve) => { resume = resolve; });
+  let reads = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/v1/workshops/' + id)) reads++;
+  });
+  await page.route('**/api/v1/features', async (route) => {
+    await blocked;
+    await route.fallback();
+  });
+  await page.goto(detail);
+  const register = page.getByRole('button', { name: 'Register', exact: true });
+  try {
+    await expect(page.getByText('Jazz basics', { exact: true }).first()).toBeVisible();
+    await expect(register).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(register).toBeVisible();
+  expect(reads).toBe(1);
 });

@@ -31,3 +31,5 @@ The regular fixture suite remains separate. `.github/workflows/integration.yml` 
 ## Workshop rehearsal
 
 For the host tools test, use both experiment branches, the migrated disposable database and the loopback fixture described above. Set `OPENBEE_HOST_REHEARSAL=1` alongside `OQUPY_INTEGRATION_FIXTURE` and run `npm run test:integration -- workshop-host`. The test temporarily enables features in the disposable API, creates a free external workshop, joins with a separate browser, opts into contact sharing, reschedules, and checks persistence of arrival. It restores the modes and tester lists. Tear down the fixture after the run. Leave opt-in unset on older server revisions.
+
+Use a backend that returns the caller's checked-in state. The opt-in workshop scenario fills the final seat, verifies the guest sign-in return path, releases the spot, registers again, reschedules, and feeds the current pass to the browser QR scanner through a simulated camera. It verifies that check-in persists and the student can no longer withdraw. Use a fresh disposable stack when running several suites to avoid sharing rate limits.

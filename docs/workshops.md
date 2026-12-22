@@ -102,3 +102,7 @@ For a rehearsal, register a tester more than 24 hours ahead, review the confirma
 External venue forms skip confirmed booking queries until the host selects that option. Pending publication and registration show progress while the write is locked. After a response the same workshop can show its previous title while refreshing. A known host can refresh details and roster in parallel. Private passes, contacts and controls stay hidden until fresh data arrives. No workshop data is persisted to disk by this flow.
 
 Run `npm test -- workshops.spec.ts` after building the browser test bundle. Delayed responses cover progress, duplicate submissions, roster privacy and the absence of extra venue reads.
+
+### Arrival and workshop timing
+
+The roster shows the IST check-in opening time and enables manual and camera check-in from one hour before the workshop until its end. The API verifies each arrival. Students can refresh their pass to see Checked in. After arrival the QR and Withdraw action disappear. During a live workshop, the status reads In progress unless the student has checked in. See [the isolated rehearsal](../integration/README.md#workshop-rehearsal) for the full browser journey.
