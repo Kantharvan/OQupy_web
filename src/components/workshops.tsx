@@ -1,4 +1,5 @@
 "use client";
+import { HostTools } from './workshop-host';
 import { workshopCalendar } from "@/lib/workshop-calendar";
 import { usePayments } from "@/lib/workshop-payments";
 import { BookingPanel } from "@/components/booking/booking-panel";
@@ -457,7 +458,7 @@ function Detail({ id }: { id: string }) {
   const {
     w,
     failed,
-    roster,
+    roster,phone,setPhone,consent,allow,clearContact,say,
     review,
     setReview,
     busy,
@@ -548,6 +549,10 @@ function Detail({ id }: { id: string }) {
               <p>
                 {actions[review]} · {w.title}?
               </p>
+              {review==="join" && w.contactAllowed && <div className="space-y-2">
+              <label><input type="checkbox" checked={consent} onChange={e=>{allow(e.target.checked);setPhone("")}}/> Share my WhatsApp number with the host for this workshop only (optional)</label>
+              {consent&&<input type="tel" className={t.inputField+" w-full"} aria-label="WhatsApp number" placeholder="10-digit Indian number" maxLength={10} value={phone} onChange={e=>setPhone(e.target.value)}/>}
+              </div>}
               {review === "join" && (
                 <p>The host will see your name and email if available.</p>
               )}
@@ -567,7 +572,7 @@ function Detail({ id }: { id: string }) {
               <button
                 disabled={busy}
                 className="button-secondary"
-                onClick={() => setReview(undefined)}
+                onClick={() => {clearContact();setReview(undefined)}}
               >
                 Go back
               </button>
@@ -606,12 +611,7 @@ function Detail({ id }: { id: string }) {
                 Refresh roster
               </button>
               {roster.failed && <p>Couldn’t load participants.</p>}
-              {roster.data?.map((s, i) => (
-                <div key={i} className="surface-card p-4">
-                  {s.student.name} · {s.student.email || "No email"}
-                  <p>{when(s.joinedAt)}</p>
-                </div>
-              ))}
+              {roster.data && <HostTools key={w.id} w={w} rows={roster.data} reload={reload} say={say}/>}
             </section>
           )}
         </>

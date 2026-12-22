@@ -2,6 +2,10 @@ import { useRef, useState } from "react";
 import { useRead, type Transport } from "./api/use-read";
 
 export type Workshop = {
+  external?:boolean;
+  attendance?:boolean;
+  editRevision?:number;
+  contactAllowed?:boolean;
   pass?: { name: string; code: string; qr: string };
   publicLink?: boolean;
   testPayment?: boolean;
@@ -33,6 +37,9 @@ export type Slot = {
   durationHours: number;
 };
 export type Seat = {
+  attendanceId?:string;
+  checkedInAt?:string|null;
+  whatsapp?:string|null;
   joinedAt: string;
   student: { name: string; email: string | null };
 };
@@ -190,15 +197,22 @@ export function useWorkshop(request: Transport, id: string) {
     revision,
   );
   function reload() {
+    clearContact();
     setReview(undefined);
     refresh((n) => n + 1);
   }
+  const [phone,setPhone]=useState('');
+  const [consent,allow]=useState(false);
+  function clearContact(){setPhone('');allow(false)}
   async function confirm() {
     if (!review || lock.current) return;
+    const share = review==='join' && w?.contactAllowed && consent;
+    if(share && !/^[6-9]\d{9}$/.test(phone.trim())){say('Enter a 10-digit Indian WhatsApp number or turn off sharing.');return;}
+    const contact=share?{whatsapp:'+91'+phone.trim(),consent:true}:undefined;
     lock.current = true;
     setBusy(true);
     try {
-      await request(path, { method: "PATCH", body: { action: review } });
+      await request(path, { method: "PATCH", body: { action: review, ...(contact?{contact}:{}) } });
       say(
         {
           join: "Registration confirmed. No payment collected.",
@@ -222,7 +236,7 @@ export function useWorkshop(request: Transport, id: string) {
   return {
     w,
     failed,
-    roster,
+    say,roster,phone,setPhone,consent,allow,clearContact,
     review,
     setReview,
     busy,
@@ -266,5 +280,159 @@ export function useStudioSearch<T>(request: Transport, enabled: boolean) {
     retry: () => retry((n) => n + 1),
     previous: page > 1 ? () => setPage(page - 1) : undefined,
     next: data && page * 10 < data.total ? () => setPage(page + 1) : undefined,
+  };
+}
+
+export function useHostTools(
+  w: Workshop,
+  rows: Seat[],
+  request: Transport,
+  reload: () => void,
+  say: (message: string) => void,
+) {
+  const [query, search] = useState("");
+  const [scanning, scan] = useState(false);
+  const [editing, edit] = useState(false);
+  const [pending, prompt] = useState<Seat>();
+  const [waiting, wait] = useState(false);
+  const [error, fail] = useState("");
+  const lock = useRef(false);
+  const ist = new Date(Date.parse(w.startsAt) + 19800000).toISOString();
+  const [draft, set] = useState({
+    ...blank,
+    title: w.title,
+    category: w.category,
+    level: w.level,
+    description: w.description,
+    capacity: String(w.capacity),
+    venue: w.venue,
+    date: ist.slice(0, 10),
+    time: ist.slice(11, 16),
+    minutes: String(w.minutes),
+  });
+  const [reviewing, review] = useState(false);
+  const path = "/workshops/" + w.id;
+  const fields = [
+    "title",
+    "description",
+    "category",
+    "level",
+    "capacity",
+    ...(w.external ? (["venue", "date", "time", "minutes"] as const) : []),
+  ] as const;
+  const count = rows.filter((s) => s.checkedInAt).length;
+  const needle = query.trim().toLowerCase();
+  const filtered = rows.filter((s) =>
+    [s.student.name, s.student.email, s.whatsapp].some((v) =>
+      v?.toLowerCase().includes(needle),
+    ),
+  );
+  async function check(input: { attendanceId: string } | { passId: string }) {
+    if (lock.current) return;
+    scan(false);
+    prompt(undefined);
+    if (
+      "passId" in input &&
+      !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(
+        input.passId,
+      )
+    ) {
+      fail("Not an OpenBee pass. Scan again or find the participant by name.");
+      return;
+    }
+    lock.current = true;
+    wait(true);
+    fail("");
+    try {
+      const result = await request<{ name: string; alreadyCheckedIn: boolean }>(
+        path + "/check-in",
+        { method: "POST", body: input },
+      );
+      say(
+        result.name +
+          (result.alreadyCheckedIn
+            ? " was already checked in."
+            : " checked in."),
+      );
+    } catch {
+      say(
+        "Check-in not confirmed. Check the roster, pass and workshop time before retrying.",
+      );
+    } finally {
+      lock.current = false;
+      wait(false);
+      reload();
+    }
+  }
+  async function save() {
+    if (lock.current) return;
+    let body;
+    try {
+      const input = payload(draft, !w.external);
+      if (input.capacity < w.going)
+        throw Error("Keep enough seats for everyone already registered.");
+      body = {
+        title: input.title,
+        description: input.description,
+        category: input.category,
+        level: input.level,
+        capacity: input.capacity,
+        revision: w.editRevision,
+        ...("startsAt" in input
+          ? {
+              startsAt: input.startsAt,
+              minutes: input.minutes,
+              venue: input.venue,
+            }
+          : {}),
+      };
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Check your workshop details.");
+      return;
+    }
+    fail("");
+    if (!reviewing) {
+      review(true);
+      return;
+    }
+    lock.current = true;
+    wait(true);
+    try {
+      await request(path + "/details", { method: "PATCH", body });
+      say(
+        "Workshop updated. Check the details and remind attendees of any changes.",
+      );
+      reload();
+    } catch {
+      fail(
+        "Update not confirmed. Refresh the roster to check the latest details before retrying.",
+      );
+      review(false);
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  return {
+    query,
+    search,
+    scanning,
+    scan,
+    editing,
+    edit,
+    pending,
+    prompt,
+    waiting,
+    error,
+    fail,
+    draft,
+    set,
+    reviewing,
+    review,
+    fields,
+    count,
+    filtered,
+    check,
+    save,
   };
 }

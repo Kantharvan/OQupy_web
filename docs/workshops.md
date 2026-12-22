@@ -1,6 +1,6 @@
 # Workshop pilot
 
-Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. Free registration works independently of the optional Razorpay test pilot below. No live payments, attendance or reminders are processed.
+Workshops have their own registration inventory. A studio rental pays for space. The workshop fee is a separate per-person amount in whole INR, including zero for free admission. Free registration works independently of the optional Razorpay test pilot below. Live payments are excluded. Attendance and reminder controls are described below.
 
 ## Rollout
 
@@ -80,8 +80,19 @@ In test mode, confirm a payment for the last seat, then try a refund with an ins
 
 Three admin switches default to Off. Start with testers. Public links do not grant registration, payment or pass access.
 
-- `workshop_passes` shows the confirmed student's named QR pass and calendar actions in workshop details. Eligibility follows the student's pass switch. Only that workshop's host can verify. The QR contains only a random registration identifier. Keep it private. A withdrawal and rejoin creates a new one. The host can validate the current pass with authenticated POST `/workshops/:id/verify-pass` and JSON `{ "passId": "<uuid>" }`. This check does not record attendance. Camera scanning and attendance history are separate follow-up work.
+- `workshop_passes` shows the confirmed student's named QR pass and calendar actions in workshop details. Eligibility follows the student's pass switch. Only that workshop's host can verify. The QR contains only a random registration identifier. Keep it private. A withdrawal and rejoin creates a new one. The host can validate the current pass with authenticated POST `/workshops/:id/verify-pass` and JSON `{ "passId": "<uuid>" }`. This check does not record attendance. Use the separate check-in action below to record attendance.
 - `workshop_emails` controls confirmation, withdrawal, cancellation and processed test refund notices.
 - `workshop_reminders` schedules email 24 hours and 2 hours before start for new registrations. Past windows are skipped. Delivery rechecks eligibility and suppresses reminders over 30 minutes late. No retroactive scheduling. Configure the backend SES sender and worker before enabling either email switch.
 
 Calendar entries are saved by the student and do not automatically sync changes. Web offers Google Calendar and an ICS file. Android and iOS open the system event editor. A new native build including expo-calendar is required.
+
+## Free workshop rehearsal
+
+Apply the backend migration `202612220001_workshop_tools` before the clients. New controls default to Off. Use Admin → Feature controls with **Test accounts only** and the existing designated workshop host. A public workshop never grants host access.
+
+- **Workshop attendance** enables participant search and timestamped arrivals. Open a hosted workshop and use Scan QR pass or search for the attendee and confirm by name. Scanning records arrival. QR requires Workshop passes for the student. Manual arrival uses a separate opaque identifier. Check-in opens one hour before the session and closes at its end. Repeated requests return the original timestamp. A checked-in participant cannot withdraw.
+- **Workshop editing** permits reviewed changes to an upcoming free workshop until the first arrival. Studio bookings own the dates and venue. External venues allow rescheduling in IST. Capacity must cover registrations. The server rejects a stale revision. Reload before retrying an uncertain response. Existing calendar copies must be updated manually.
+- **Workshop WhatsApp** requires both host and attendee access. A free registration may include a voluntarily entered Indian mobile number with explicit permission for that workshop only. No messages are sent. The number and consent timestamp are stored on the seat. Withdrawal removes the seat. Turning off the switch hides the contact without deleting the record. Keep this disabled unless the retention policy is suitable.
+- **Workshop emails** and **Workshop reminders** are independent. Configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SES_REGION and EMAIL_FROM on the API. Set OPENBEE_WEB_ORIGIN to a trusted HTTPS site for links. Confirm SES sending access and verify delivery to a tester inbox before opening to everyone. The API refuses to enable delivery without credentials and sender. Edits supersede old queued notices, schedule future reminder windows and send an update to eligible registrants. Check actual inbox delivery separately from queue acceptance.
+
+For a rehearsal, register a tester more than 24 hours ahead, review the confirmation, then change the external workshop to start in 30 minutes. Verify the updated notice and that the original reminders no longer deliver. Check in one person with a QR and another manually. Retry the same pass and check that the count stays unchanged. Switch each tool off and refresh. Registration, withdrawal for attendees who haven't checked in and the basic roster should still work. No CSV export or automated WhatsApp delivery is included.

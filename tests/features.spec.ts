@@ -202,6 +202,9 @@ test("workshop release controls save without touching Community" , async ({page}
 });
 
 for (const [label, key] of [
+  ["Workshop attendance","workshop_attendance"],
+  ["Workshop editing","workshop_editing"],
+  ["Workshop WhatsApp","workshop_contacts"],
   ["Workshop passes", "workshop_passes"],
   ["Workshop emails", "workshop_emails"],
   ["Workshop reminders", "workshop_reminders"],
