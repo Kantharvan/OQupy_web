@@ -1,4 +1,4 @@
-import { type Workshop, when, price, status } from "@/lib/workshops";
+import { type Workshop, price, status } from "@/lib/workshops";
 export const hints = {
   title: "e.g. Afro grooves",
   category: "Dance, music or another activity",
@@ -22,16 +22,33 @@ type CoverProps = {
   poster?: string;
   host?: string;
 };
-function calendar(iso: string) {
-  const date = new Date(iso);
+const timeZone = "Asia/Kolkata";
+const clock = new Intl.DateTimeFormat("en-US", {
+  timeZone,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+function calendar(iso: string, minutes: number) {
+  const start = new Date(iso);
+  const end = new Date(start.getTime() + minutes * 60000);
   const part = (options: Intl.DateTimeFormatOptions) =>
-    date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", ...options });
+    start.toLocaleDateString("en-IN", { timeZone, ...options });
+  const dayKey = (date: Date) => date.toLocaleDateString("en-IN", { timeZone });
+  const overnight = dayKey(start) !== dayKey(end);
+  const from = clock.format(start).replace(/\s+/g, " ");
+  const to = clock.format(end).replace(/\s+/g, " ");
+  // Omit the first AM/PM only when the whole range is unambiguous.
+  const short = !overnight && from.slice(-2) === to.slice(-2);
   return {
     day: part({ day: "numeric" }),
     month: part({ month: "short" }),
     weekday: part({ weekday: "long" }),
+    range: (short ? from.slice(0, -3) : from) + " – " + to,
+    overnight,
   };
 }
+
 export function Cover({ title, category, level, poster, host }: CoverProps) {
   const space = !!category.trim() && !/dance/i.test(category);
   const Title = host ? "h1" : "h2";
@@ -74,26 +91,60 @@ export function Cover({ title, category, level, poster, host }: CoverProps) {
     </>
   );
 }
+export function WorkshopTime({
+  w,
+  inset = false,
+}: {
+  w: Workshop;
+  inset?: boolean;
+}) {
+  const { day, month, weekday, range, overnight } = calendar(
+    w.startsAt,
+    w.minutes,
+  );
+  return (
+    <div className={"flex items-center gap-3.5 " + (inset ? "py-1.5" : "")}>
+      <div
+        className={
+          "rounded-2xl text-center px-4 py-2 " +
+          (inset ? "bg-bg-page" : "bg-brand/15")
+        }
+      >
+        <div className="uppercase font-bold text-xs tracking-wider text-brand-soft">
+          {month}
+        </div>
+        <div className="font-extrabold text-[26px] leading-tight">{day}</div>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold text-[15px]">
+          {weekday}
+          <span className="font-normal text-sm text-text-secondary">
+            {" "}
+            · {w.minutes} min
+          </span>
+        </p>
+        <time
+          className={
+            "block font-extrabold tracking-tight leading-tight " +
+            (inset ? "text-[19px]" : "text-[clamp(17px,5.3vw,22px)]")
+          }
+          dateTime={w.startsAt}
+        >
+          {range}
+          <span className="text-[13px] font-medium text-text-secondary tracking-normal">
+            {" "}
+            IST
+          </span>
+        </time>
+        {overnight && <p className="text-sm text-brand-soft">Ends next day</p>}
+      </div>
+    </div>
+  );
+}
 export function Schedule({ w }: { w: Workshop }) {
-  const { day, month, weekday } = calendar(w.startsAt);
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4">
-        <div className="rounded-2xl bg-brand/15 text-center px-4 py-2">
-          <div className="uppercase font-bold text-xs tracking-wider text-brand-soft">
-            {month}
-          </div>
-          <div className="font-extrabold text-2xl">{day}</div>
-        </div>
-        <div>
-          <p className="font-bold text-lg">
-            {weekday} · {w.minutes} min
-          </p>
-          <time className="text-text-secondary text-sm" dateTime={w.startsAt}>
-            {when(w.startsAt)}
-          </time>
-        </div>
-      </div>
+      <WorkshopTime w={w} />
       <div>
         <h2 className="text-xs font-bold tracking-wider uppercase text-brand-soft">
           Venue

@@ -1072,3 +1072,44 @@ test("clipboard denial exposes only the clean public invite on a ticket", async 
   await click(page, "Go back");
   expect(state.writes).toEqual([]);
 });
+
+for (const [theme, iso, range, weekday, overnight] of [
+  ["light", "2035-01-10T11:30:00Z", "5:00 – 6:30 PM", "Wednesday", false],
+  ["dark", "2035-01-10T05:30:00Z", "11:00 AM – 12:30 PM", "Wednesday", false],
+  ["light", "2035-01-10T18:00:00Z", "11:30 PM – 1:00 AM", "Wednesday", true],
+  ["dark", "2035-01-10T18:30:00Z", "12:00 – 1:30 AM", "Thursday", false],
+] as const) {
+  test(
+    "workshop date tile and IST range " + range + " in " + theme,
+    async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const state = await setup(page);
+      state.startsAt = iso;
+      state.passEnabled = true;
+      await page.goto(detail);
+      const time = page.getByText(range + " IST", { exact: true });
+      await expect(time).toBeVisible();
+      await expect(
+        page.getByText(weekday + " · 90 min", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText("Ends next day")).toHaveCount(
+        overnight ? 1 : 0,
+      );
+      await expect(page.getByText(/Jan 2035/)).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await click(page, "Register");
+      await expect(page.getByText("Confirm your spot")).toBeVisible();
+      await expect(time.last()).toBeVisible();
+      await click(page, "Confirm registration");
+      await expect(
+        page.getByText("Your workshop pass", { exact: true }),
+      ).toBeVisible();
+      await expect(time).toBeVisible();
+    },
+  );
+}

@@ -122,3 +122,5 @@ A host poster replaces the default cover artwork. The host badge uses an initial
 The private ticket requires a confirmed attendee with a pass returned by the API. Draft, cancelled, host and checked-in views omit it. Directions open Google Maps with the venue as the destination. The QR and pass code stay out of the map and calendar links.
 
 Share workshop copies the public URL without query parameters, fragments or ticket details. If clipboard access fails, the selectable URL appears instead. A visible ticket rechecks the workshop when the browser tab becomes visible online, except during review or submission. Students can also reload the page. Withdrawal still requires confirmation.
+
+The invitation, confirmation sheet and pass show a single day/month tile with weekday, duration and the start–end range in IST. The end time is derived from the workshop duration. Ranges crossing noon or midnight show both AM and PM. Overnight workshops explicitly indicate the next day. Calendar links retain the full dates.

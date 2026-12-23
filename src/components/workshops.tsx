@@ -1,5 +1,5 @@
 "use client";
-import { Cover, Schedule, hints, presets, Availability } from '@/components/workshop-design';
+import { Cover, Schedule, WorkshopTime, hints, presets, Availability } from '@/components/workshop-design';
 import { HostTools } from './workshop-host';
 import { workshopCalendar } from "@/lib/workshop-calendar";
 import { usePayments } from "@/lib/workshop-payments";
@@ -610,9 +610,7 @@ function Detail({ id }: { id: string }) {
         </header>
         <div className="rounded-2xl bg-brand/10 p-4 space-y-1">
           <h3 className="text-xl font-bold">{w.title}</h3>
-          <p className="text-sm font-semibold">
-            {when(w.startsAt)} · {w.minutes} min
-          </p>
+          <WorkshopTime w={w} inset />
           <p className="text-sm">{w.venue}</p>
           <div className="flex justify-between border-t border-brand/30 mt-3 pt-3">
             <span>1 spot</span>
@@ -1039,9 +1037,7 @@ function WorkshopPass({
         <div className="p-5 bg-brand/15 space-y-1">
           <h2 className="eyebrow">Your workshop pass</h2>
           <h3 className="text-2xl font-extrabold tracking-tight">{w.title}</h3>
-          <p className="text-sm font-semibold">
-            {when(w.startsAt)} · {w.minutes} min
-          </p>
+          <WorkshopTime w={w} inset />
           <p className="text-sm">{w.venue}</p>
         </div>
         <div className="p-4 text-center space-y-2 border-t-2 border-dashed border-brand/40">
