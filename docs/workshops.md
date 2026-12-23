@@ -112,3 +112,5 @@ The roster shows the IST check-in opening time and enables manual and camera che
 The cover previews the title, category and level. An uploaded poster takes precedence over the default illustration. Category and duration shortcuts only edit the local draft. Hosts can still enter custom values. The venue choice controls which date and address fields appear.
 
 Registration shows the schedule in IST, venue, price and remaining availability before the main action. Register opens a separate confirmation. Sharing contact information stays optional. Existing hosting, registration and payment controls still apply.
+
+For a free workshop, the registration action stays within reach while reading the invitation. Review shows one spot, the event time and venue, and any optional contact choice. Going back clears the contact choice. Confirmation is required before submitting the registration. A complete external or linked venue draft shows a summary before publishing.

@@ -1600,3 +1600,23 @@ textarea {
   .workshop-cover::before { background-position-y: top; }
   .workshop-chip[aria-pressed="true"] { background: #271913; color: #fff6dc; }
 }
+
+.workshop-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0 calc(14px + env(safe-area-inset-bottom));
+  background: var(--color-bg-page);
+  border-top: 1px solid var(--color-border);
+}
+@media (max-width: 760px) {
+  body:has(.app-tabs) .workshop-dock {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: 14px;
+  }
+  body:has(input:focus) .workshop-dock { position: static; }
+  body:has(.workshop-dock) { scroll-padding-bottom: 170px; }
+}

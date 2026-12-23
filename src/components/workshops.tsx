@@ -6,7 +6,7 @@ import { usePayments } from "@/lib/workshop-payments";
 import { BookingPanel } from "@/components/booking/booking-panel";
 import type { Studio } from "@/lib/api/studios";
 import { priceLabel } from "@/lib/booking/price";
-import { Suspense, useState, useRef } from "react";
+import { Suspense, useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -23,6 +23,7 @@ import {
   labels,
   options,
   payload,
+  previewDetails,
   price,
   status,
   useWorkshop,
@@ -221,6 +222,7 @@ function Create() {
       say("Publication unconfirmed. Check My workshops before trying again.");
     }
   }
+  const summary = previewDetails(d, mode, slots.data);
   const field = (k: keyof typeof labels) => {
     const props = {
       value: d[k],
@@ -464,12 +466,31 @@ function Create() {
         )}
         {heading("03", "Spots & pricing")}
         {field("capacity")}
-        {paidHosting || Number(d.fee) > 0 ? field("fee") : <p>Free to attend</p>}
+        {paidHosting || Number(d.fee) > 0 ? (
+          field("fee")
+        ) : (
+          <p>Free to attend</p>
+        )}
         {paidHosting && (
           <p>
-            A fee above ₹0 requires Razorpay test checkout. No real money will be
-            collected.
+            A fee above ₹0 requires Razorpay test checkout. No real money will
+            be collected.
           </p>
+        )}
+        {summary && (
+          <section className="surface-card p-5 space-y-2">
+            <h2 className="eyebrow">Before you publish</h2>
+            {summary.map((line, index) => (
+              <p
+                key={index}
+                className={
+                  index === 0 ? "font-bold text-xl" : "text-text-secondary"
+                }
+              >
+                {line}
+              </p>
+            ))}
+          </section>
         )}
         <p>
           {mode === "new"
@@ -507,7 +528,13 @@ function Detail({ id }: { id: string }) {
     w,
     failed,
     refreshingTitle,
-    roster,phone,setPhone,consent,allow,clearContact,say,
+    roster,
+    phone,
+    setPhone,
+    consent,
+    allow,
+    clearContact,
+    say,
     review,
     setReview,
     busy,
@@ -517,10 +544,99 @@ function Detail({ id }: { id: string }) {
   } = useWorkshop(apiRequest, id);
 
   const next = encodeURIComponent("/workshops/" + id);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (review === "join") {
+      reviewHeading.current?.focus();
+      window.scrollTo(0, 0);
+    }
+  }, [review]);
+  const canJoin = w && user?.role && options(w, workshops).includes("join");
+  if (w && user && review === "join")
+    return (
+      <section className="space-y-5">
+        <button
+          className={t.link}
+          disabled={busy}
+          onClick={() => {
+            clearContact();
+            say("");
+            setReview(undefined);
+          }}
+        >
+          Go back
+        </button>
+        <h1
+          ref={reviewHeading}
+          tabIndex={-1}
+          className="text-3xl font-extrabold tracking-tight outline-none"
+        >
+          Confirm your spot
+        </h1>
+        <div className="border-l-4 border-brand pl-3">
+          <h2 className="text-xl font-bold">{w.title}</h2>
+          <p className="text-sm text-text-secondary">Hosted by {w.host}</p>
+        </div>
+        <Schedule w={w} />
+        <div className="surface-card p-4 space-y-3">
+          <div className="flex justify-between font-bold text-lg">
+            <span>1 spot</span>
+            <span>Free</span>
+          </div>
+          <p className="text-sm text-text-secondary">
+            The host will see your name and email if available.
+          </p>
+          {w.contactAllowed && (
+            <>
+              <label className="flex gap-3 items-center border-t border-border pt-3 text-sm">
+                <input
+                  className="size-5 shrink-0 accent-brand"
+                  type="checkbox"
+                  disabled={busy}
+                  checked={consent}
+                  onChange={(e) => {
+                    allow(e.target.checked);
+                    setPhone("");
+                    say("");
+                  }}
+                />
+                Share my WhatsApp number with the host for this workshop only
+                (optional)
+              </label>
+              {consent && (
+                <input
+                  disabled={busy}
+                  type="tel"
+                  className={t.inputField + " w-full"}
+                  aria-label="WhatsApp number"
+                  placeholder="10-digit Indian number"
+                  maxLength={10}
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    say("");
+                  }}
+                />
+              )}
+            </>
+          )}
+          {message && <p role="alert">{message}</p>}
+        </div>
+        <div>
+          <button
+            className={t.btnPrimary + " w-full"}
+            disabled={busy}
+            onClick={confirm}
+          >
+            {busy ? "Registering…" : "Confirm registration"}
+          </button>
+        </div>
+      </section>
+    );
   if (w && !user && w.publicLink) return <Invite w={w} />;
   return (
     <>
-      <Link href="/workshops" className={t.link+" inline-block"}>
+      <Link href="/workshops" className={t.link + " inline-block"}>
         ← Workshops
       </Link>
       {message && <p role="status">{message}</p>}
@@ -537,20 +653,29 @@ function Detail({ id }: { id: string }) {
             </button>
           </>
         ) : (
-          <p role="status">{refreshingTitle ? `Updating ${refreshingTitle}…` : "Loading…"}</p>
+          <p role="status">
+            {refreshingTitle ? `Updating ${refreshingTitle}…` : "Loading…"}
+          </p>
         )
       ) : (
         <>
           {w.poster && <Poster data={w.poster} />}
-          <Cover {...w}/>
-          {w.joined && !w.checkedIn && w.pass && !w.cancelled && !w.draft && !w.hosting && (
-            <WorkshopPass w={w} pass={w.pass} reload={reload} />
+          <Cover {...w} />
+          {w.joined &&
+            !w.checkedIn &&
+            w.pass &&
+            !w.cancelled &&
+            !w.draft &&
+            !w.hosting && <WorkshopPass w={w} pass={w.pass} reload={reload} />}
+          <Schedule w={w} />
+          {!canJoin && (
+            <div className="border-t border-border pt-4">
+              <Availability w={w} />
+              <p className="text-sm text-text-secondary">
+                {w.going}/{w.capacity} registered
+              </p>
+            </div>
           )}
-          <Schedule w={w}/>
-          <div className="border-t border-border pt-4">
-            <Availability w={w}/>
-            <p className="text-sm text-text-secondary">{w.going}/{w.capacity} registered</p>
-          </div>
           {w.fee > 0 && <Payments w={w} reload={reload} />}
           {w.draft && !w.cancelled && (
             <div className="surface-card p-4">
@@ -565,22 +690,21 @@ function Detail({ id }: { id: string }) {
               </button>
             </div>
           )}
-          {user?.role && accessResolved && !workshops && !w.hosting && !w.joined && w.open && (
-            <p role="status">
-              Registration isn’t available for this account yet.
-            </p>
-          )}
+          {user?.role &&
+            accessResolved &&
+            !workshops &&
+            !w.hosting &&
+            !w.joined &&
+            w.open && (
+              <p role="status">
+                Registration isn’t available for this account yet.
+              </p>
+            )}
           {review ? (
             <div className="surface-card p-4 space-y-3">
-              <h2 className="text-xl font-bold">{review==='join'?'Confirm your spot':actions[review]+' · '+w.title+'?'}</h2>
-              {review==='join'&&<p>{w.title} · {when(w.startsAt)}</p>}
-              {review==="join" && w.contactAllowed && <div className="space-y-2">
-              <label><input type="checkbox" checked={consent} onChange={e=>{allow(e.target.checked);setPhone("")}}/> Share my WhatsApp number with the host for this workshop only (optional)</label>
-              {consent&&<input type="tel" className={t.inputField+" w-full"} aria-label="WhatsApp number" placeholder="10-digit Indian number" maxLength={10} value={phone} onChange={e=>setPhone(e.target.value)}/>}
-              </div>}
-              {review === "join" && (
-                <p>The host will see your name and email if available.</p>
-              )}
+              <h2 className="text-xl font-bold">
+                {actions[review]} · {w.title}?
+              </h2>
               {w.testPayment && (review === "leave" || review === "cancel") && (
                 <p>The host must process any test refunds separately.</p>
               )}
@@ -588,45 +712,68 @@ function Detail({ id }: { id: string }) {
                 <p>This cannot be undone. Studio bookings remain separate.</p>
               )}
               <button
-                className={t.btnPrimary+" w-full"}
+                className={t.btnPrimary + " w-full"}
                 disabled={busy}
                 onClick={confirm}
               >
-                {busy ? (review === "join" ? "Registering…" : "Saving…") : review==="join"?"Confirm registration":review==="leave"?"Confirm withdrawal":"Confirm " + actions[review].toLowerCase()}
+                {busy
+                  ? "Saving…"
+                  : review === "leave"
+                    ? "Confirm withdrawal"
+                    : "Confirm " + actions[review].toLowerCase()}
               </button>
               <button
                 disabled={busy}
                 className="button-secondary"
-                onClick={() => {clearContact();setReview(undefined)}}
+                onClick={() => {
+                  clearContact();
+                  setReview(undefined);
+                }}
               >
                 Go back
               </button>
             </div>
           ) : (
-            options(w, workshops).filter(a => hosting || (a !== "publish" && a !== "open")).map((a) =>
-              !user?.role ? (
-                <Link
-                  key={a}
-                  className={t.btnPrimary}
-                  href={(user ? "/onboarding" : "/login") + "?next=" + next}
-                >
-                  {user ? "Complete profile" : "Sign in"} to register
-                </Link>
-              ) : (
-                <button
-                  key={a}
-                  className={
-                    a === "cancel" || a === "leave"
-                      ? "button-secondary"
-                      : t.btnPrimary+" w-full"
-                  }
-                  onClick={() => setReview(a)}
-                >
-                  {actions[a]}
-                </button>
-              ),
-            )
+            options(w, workshops)
+              .filter((a) => a !== "join" || !canJoin)
+              .filter((a) => hosting || (a !== "publish" && a !== "open"))
+              .map((a) =>
+                !user?.role ? (
+                  <Link
+                    key={a}
+                    className={t.btnPrimary}
+                    href={(user ? "/onboarding" : "/login") + "?next=" + next}
+                  >
+                    {user ? "Complete profile" : "Sign in"} to register
+                  </Link>
+                ) : (
+                  <button
+                    key={a}
+                    className={
+                      a === "cancel" || a === "leave"
+                        ? "button-secondary"
+                        : t.btnPrimary + " w-full"
+                    }
+                    onClick={() => setReview(a)}
+                  >
+                    {actions[a]}
+                  </button>
+                ),
+              )
           )}
+          {w.joined &&
+            !w.cancelled &&
+            !w.checkedIn &&
+            !w.pass &&
+            !w.hosting &&
+            options(w, workshops).includes("leave") && (
+              <p className="surface-card p-4">
+                Your spot is saved.{" "}
+                <Link className={t.link} href="/workshops">
+                  Find it in My workshops
+                </Link>
+              </p>
+            )}
           <section className="space-y-2">
             <h2 className="text-xl font-semibold">About the workshop</h2>
             <p className="whitespace-pre-wrap text-text-secondary">
@@ -645,6 +792,23 @@ function Detail({ id }: { id: string }) {
               </p>
             )
           )}
+          {canJoin && (
+            <div className="workshop-dock">
+              <div>
+                <strong className="text-xl">Free</strong>
+                <p className="text-sm text-text-secondary">{status(w)}</p>
+              </div>
+              <button
+                className={t.btnPrimary + " grow"}
+                onClick={() => {
+                  say("");
+                  setReview("join");
+                }}
+              >
+                Register
+              </button>
+            </div>
+          )}
           {w.hosting && !w.draft && (
             <section className="space-y-3">
               <h2 className="text-xl font-semibold">
@@ -653,9 +817,19 @@ function Detail({ id }: { id: string }) {
               <button className={t.link} onClick={reload}>
                 Refresh roster
               </button>
-              {!roster.data && !roster.failed && <p role="status">Loading participants…</p>}
+              {!roster.data && !roster.failed && (
+                <p role="status">Loading participants…</p>
+              )}
               {roster.failed && <p>Couldn’t load participants.</p>}
-              {roster.data && <HostTools key={w.id} w={w} rows={roster.data} reload={reload} say={say}/>}
+              {roster.data && (
+                <HostTools
+                  key={w.id}
+                  w={w}
+                  rows={roster.data}
+                  reload={reload}
+                  say={say}
+                />
+              )}
             </section>
           )}
         </>
@@ -765,6 +939,7 @@ function Invite({ w }: { w: Workshop }) {
   const path = "/workshops/" + w.id;
   const [now] = useState(() => Date.now());
   const available =
+    Date.parse(w.startsAt) > now &&
     w.open &&
     !w.cancelled &&
     !w.draft &&
@@ -774,29 +949,8 @@ function Invite({ w }: { w: Workshop }) {
   return (
     <article className="space-y-5">
       {w.poster && <Poster data={w.poster} />}
-      <Cover {...w}/>
-      <Schedule w={w}/>
-      <footer className="surface-card p-4 space-y-3">
-        <Availability w={w}/>
-        {w.testPayment && (
-          <p className="text-sm text-text-secondary">
-            Razorpay test mode · No real money changes hands.
-          </p>
-        )}
-        {available ? (
-          <Link
-            className="button-primary w-full"
-            href={"/login?next=" + encodeURIComponent(path)}
-          >
-            Sign in to register
-          </Link>
-        ) : (
-          w.open &&
-          w.going + (w.held ?? 0) < w.capacity && (
-            <p>Registration unavailable</p>
-          )
-        )}
-      </footer>
+      <Cover {...w} />
+      <Schedule w={w} />
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">About the workshop</h2>
         <p className="whitespace-pre-wrap text-text-secondary">
@@ -804,6 +958,36 @@ function Invite({ w }: { w: Workshop }) {
         </p>
       </section>
       <ShareInvite w={w} />
+      <footer className="workshop-dock flex-wrap">
+        <div>
+          <strong className="text-xl">
+            {w.testPayment ? "Test · " : ""}
+            {price(w.fee)}
+          </strong>
+          <p className="text-sm text-text-secondary">{status(w)}</p>
+        </div>
+        {w.testPayment && (
+          <p className="text-sm text-text-secondary">
+            Razorpay test mode · No real money changes hands.
+          </p>
+        )}
+        {available ? (
+          <Link
+            className="button-primary grow"
+            href={"/login?next=" + encodeURIComponent(path)}
+          >
+            Sign in to register
+          </Link>
+        ) : (
+          Date.parse(w.startsAt) > now &&
+          w.open &&
+          !w.cancelled &&
+          !w.draft &&
+          w.going + (w.held ?? 0) < w.capacity && (
+            <p>Registration unavailable</p>
+          )
+        )}
+      </footer>
     </article>
   );
 }

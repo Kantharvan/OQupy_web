@@ -1,5 +1,5 @@
-const mobile = false;
 import { test, expect, type Page } from "@playwright/test";
+const mobile = false;
 const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
@@ -248,6 +248,9 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
     ["Start in IST", "17:00"],
   ])
     await page.getByLabel(name).fill(v);
+  await expect(page.getByText(/before you publish/i)).toBeVisible();
+  await expect(page.getByText('8 spots · Free')).toBeVisible();
+  expect(state.writes).toEqual([]);
   await click(page, "Publish workshop");
   try {
     await expect(page.getByText('Publishing…', { exact: true })).toBeVisible();
@@ -960,5 +963,28 @@ test('host previews a workshop and can override shortcuts without publishing', a
   await page.getByLabel('Duration in minutes').fill('75');
   await expect(page.getByLabel('Category')).toHaveValue('Freestyle');
   await expect(page.getByLabel('Duration in minutes')).toHaveValue('75');
+  expect(state.writes).toEqual([]);
+});
+
+test("registration review keeps the venue visible and clears optional contact on back", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.tools = true;
+  await page.goto(detail);
+  await click(page, "Register");
+  await expect(
+    page.getByText("Confirm your spot", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Community Hall")).toBeVisible();
+  await page
+    .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
+    .click();
+  await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
+  await click(page, "Go back");
+  await click(page, "Register");
+  await expect(page.getByLabel("WhatsApp number", { exact: true })).toHaveCount(
+    0,
+  );
   expect(state.writes).toEqual([]);
 });
