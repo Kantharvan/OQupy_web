@@ -179,6 +179,33 @@ export function payload(d: Draft, newStudio = false) {
     );
   return { ...base, venue, startsAt: start.toISOString(), minutes };
 }
+// Summarize only a complete publishable draft. Studio requests get their time in booking.
+export function previewDetails(d: Draft, mode: string, slots?: Slot[]) {
+  if (mode === "new" || (mode === "existing" && !d.bookingId)) return;
+  try {
+    const draft = payload(d);
+    const slot = slots?.find((item) => item.id === d.bookingId);
+    const location = "venue" in draft ? draft.venue : slot?.studioName;
+    const start = "startsAt" in draft ? draft.startsAt : slot?.dateTime;
+    const duration =
+      "minutes" in draft ? draft.minutes : slot && slot.durationHours * 60;
+    if (!start || !location || !duration) return;
+    return [
+      draft.title,
+      when(start) + " · " + duration + " min",
+      location,
+      draft.capacity +
+        (draft.capacity === 1 ? " spot" : " spots") +
+        " · " +
+        (draft.fee ? "Test · " : "") +
+        price(draft.fee),
+    ];
+  } catch {
+    // The publish action reports validation errors when the host is ready.
+    return;
+  }
+}
+
 export const actions = {
   publish: "Publish workshop",
   join: "Register",
@@ -188,6 +215,10 @@ export const actions = {
   cancel: "Cancel workshop",
 };
 export type ActionName = keyof typeof actions;
+export function directions(venue: string) {
+  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(venue.trim());
+}
+
 export function options(w: Workshop, enabled: boolean): ActionName[] {
   if (w.cancelled || Date.parse(w.startsAt) <= Date.now()) return [];
   if (w.draft)

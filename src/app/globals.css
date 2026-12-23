@@ -1561,3 +1561,115 @@ textarea {
 .studio-card .studio-placeholder {
   background: linear-gradient(145deg, #281f1a, #824628);
 }
+
+.workshop-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(165px, 39vw, 230px);
+  border-radius: 24px;
+  padding: clamp(18px, 4vw, 32px);
+  background: #9e4224;
+  color: #fff6dc;
+  overflow: hidden;
+}
+.workshop-cover::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 48%;
+  aspect-ratio: 4/3;
+  background: url(/discover.webp) left bottom / 202% 202% no-repeat;
+}
+.workshop-space { background: #623277; }
+.workshop-space::before { background-position-x: right; }
+.workshop-chip {
+  border: 1px solid currentColor;
+  padding: 8px 15px;
+  border-radius: 24px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.workshop-chip[aria-pressed="true"] { background: #fff6dc; color: #271913; }
+@media (prefers-color-scheme: light) {
+  .workshop-cover { background: #ffcaae; color: #271913; }
+  .workshop-space { background: #dfbdfa; }
+  .workshop-cover::before { background-position-y: top; }
+  .workshop-chip[aria-pressed="true"] { background: #271913; color: #fff6dc; }
+}
+
+.workshop-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0 calc(14px + env(safe-area-inset-bottom));
+  background: var(--color-bg-page);
+  border-top: 1px solid var(--color-border);
+}
+@media (max-width: 760px) {
+  body:has(.app-tabs) .workshop-dock {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: 14px;
+  }
+  body:has(input:focus) .workshop-dock { position: static; }
+  body:has(.workshop-dock) { scroll-padding-bottom: 170px; }
+}
+
+.workshop-invite { min-height: clamp(204px, 49vw, 282px); }
+.workshop-invite::before { width: 58%; }
+.workshop-invite > div { width: 54%; }
+.workshop-invite h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.03; }
+.registration-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  max-height: 92dvh;
+  width: min(100%, 35rem);
+  max-width: 100%;
+  border-radius: 28px 28px 0 0;
+  overscroll-behavior: contain;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.registration-sheet::backdrop { background: rgb(22 12 8 / 55%); }
+html:has(.registration-sheet[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .registration-sheet[open] { animation: workshop-enter 215ms ease-out; }
+}
+@keyframes workshop-enter { from { transform: translateY(100%); } }
+
+.workshop-actions .button-secondary {
+  padding-inline: 6px;
+  font-size: 14px;
+  min-height: 44px;
+}
+@media (max-width: 350px) {
+  .workshop-actions .button-secondary { grid-column: span 2; }
+}
+
+.workshop-withdraw {
+  min-height: 44px;
+  padding-inline: 4px;
+  color: #ffaca8;
+  font-size: 14px;
+  font-weight: 600;
+}
+.workshop-withdraw:hover { text-decoration: underline; }
+@media (prefers-color-scheme: light) {
+  .workshop-withdraw { color: #ae2525; }
+}
+.workshop-withdraw-confirm {
+  width: 100%;
+  min-height: 48px;
+  background: #ae2525;
+  color: white;
+  font-weight: 700;
+  border-radius: 14px;
+}

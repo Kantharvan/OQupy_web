@@ -1,5 +1,5 @@
-const mobile = false;
 import { test, expect, type Page } from "@playwright/test";
+const mobile = false;
 const id = "8a177418-ab70-42a0-a8a3-11492a132c88";
 const detail = mobile ? "/workshops?id=" + id : "/workshops/" + id;
 async function setup(page: Page, role = "student", enabled = true) {
@@ -8,6 +8,7 @@ async function setup(page: Page, role = "student", enabled = true) {
     joined: false,
     startsAt: "2035-01-10T11:30:00Z",
     passEnabled: false,
+    poster: "",
     open: true,
     fail: false,
     full: false,
@@ -101,6 +102,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         state.writes.push('edit');return send({revision:1});
       }
       const item = {
+        poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
         contactAllowed:state.tools && role==='student',
         publicLink: state.publicLink,
@@ -182,10 +184,10 @@ test("register, review, withdraw and never collect money", async ({ page }) => {
   await click(page, "Go back");
   expect(state.writes).toEqual([]);
   await click(page, "Register");
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
   await click(page, "Withdraw");
-  await click(page, "Confirm withdraw");
+  await click(page, "Confirm withdrawal");
   await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
   expect(state.writes).toEqual(["join", "leave"]);
 });
@@ -196,7 +198,7 @@ test("failed join refreshes without replay or false success", async ({
   state.fail = true;
   await page.goto(detail);
   await click(page, "Register");
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   await expect(page.getByText(/Could not confirm/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Register", exact: true }),
@@ -210,7 +212,7 @@ test("disabled flag preserves withdrawal and hides new registration", async ({
   state.joined = true;
   await page.goto(detail);
   await click(page, "Withdraw");
-  await click(page, "Confirm withdraw");
+  await click(page, "Confirm withdrawal");
   await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
 });
@@ -248,6 +250,9 @@ test("host publishes external venue in IST, sees roster and confirms closure", a
     ["Start in IST", "17:00"],
   ])
     await page.getByLabel(name).fill(v);
+  await expect(page.getByText(/before you publish/i)).toBeVisible();
+  await expect(page.getByText('8 spots · Free')).toBeVisible();
+  expect(state.writes).toEqual([]);
   await click(page, "Publish workshop");
   try {
     await expect(page.getByText('Publishing…', { exact: true })).toBeVisible();
@@ -572,10 +577,10 @@ test("guest invite works with tester-only registration and shares a clean URL", 
     if (/\/(payments|roster)/.test(r.url())) sensitive.push(r.url());
   });
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "share", {
-      value: async (data: ShareData) => {
-        document.body.dataset.shared = data.url;
-      },
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (url: string) => {
+        document.body.dataset.shared = url;
+      } },
     });
   });
   await page.goto(detail + "?campaign=sample#private");
@@ -593,7 +598,9 @@ test("guest invite works with tester-only registration and shares a clean URL", 
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toHaveAttribute("href", "/login?next=" + encodeURIComponent(detail));
-  await click(page, "Share workshop ↗");
+  await expect(page.getByRole("button", { name: "Copy workshop link" })).toHaveCount(0);
+  await click(page, "Share workshop");
+  await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
   await expect(page.locator("body")).toHaveAttribute(
     "data-shared",
     new URL(detail, page.url()).href,
@@ -670,7 +677,7 @@ test("private pass and calendar appear only for an eligible registrant", async (
     expect(invite).not.toContain("AB12CD34");
   }
   state.passEnabled = false;
-  await click(page, "Refresh pass");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(
     page.getByRole("button", { name: "Withdraw", exact: true }),
   ).toBeVisible();
@@ -761,10 +768,10 @@ test("contact sharing is optional and needs a valid number", async ({
   await page
     .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
     .click();
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   expect(state.writes).toEqual([]);
   await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
   expect(state.contact).toEqual({ consent: true, whatsapp: "+919876543210" });
 });
@@ -842,11 +849,11 @@ test('registration shows pending feedback without claiming success or repeating 
   });
   await page.goto(detail);
   await click(page, 'Register');
-  await click(page, 'Confirm register');
+  await click(page, 'Confirm registration');
   try {
     await expect(page.getByText('Registering…', { exact: true })).toBeVisible();
     await expect(page.getByText(/Registration confirmed/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Confirm register' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Confirm registration' })).toHaveCount(0);
   } finally {
     resume();
   }
@@ -887,7 +894,7 @@ test("an arrival replaces withdrawal and the private QR after refresh", async ({
   await page.goto(detail);
   await expect(page.getByText("Your workshop pass")).toBeVisible();
   state.checked = true;
-  await click(page, "Refresh pass");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByText("Checked in", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
   await expect(page.getByText("Your workshop pass")).toHaveCount(0);
@@ -945,3 +952,164 @@ test('late feature flags unlock registration without fetching details twice', as
   await expect(register).toBeVisible();
   expect(reads).toBe(1);
 });
+
+test('host previews a workshop and can override shortcuts without publishing', async ({ page }) => {
+  const state = await setup(page, 'instructor');
+  await page.goto('/workshops');
+  await click(page, 'Host a workshop');
+  await page.getByLabel('Workshop title').fill('Afro grooves');
+  await click(page, 'Dance');
+  await expect(page.getByRole('heading', { name: 'Afro grooves' })).toBeVisible();
+  await expect(page.getByLabel('Category')).toHaveValue('Dance');
+  await page.getByLabel('Category').fill('Freestyle');
+  await click(page, '60 min');
+  await expect(page.getByLabel('Duration in minutes')).toHaveValue('60');
+  await page.getByLabel('Duration in minutes').fill('75');
+  await expect(page.getByLabel('Category')).toHaveValue('Freestyle');
+  await expect(page.getByLabel('Duration in minutes')).toHaveValue('75');
+  expect(state.writes).toEqual([]);
+});
+
+test("registration review keeps the venue visible and clears optional contact on back", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.tools = true;
+  await page.goto(detail);
+  await click(page, "Register");
+  await expect(
+    page.getByText("Confirm your spot", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Community Hall")).toBeVisible();
+  await page
+    .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
+    .click();
+  await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
+  await click(page, "Go back");
+  await click(page, "Register");
+  await expect(page.getByLabel("WhatsApp number", { exact: true })).toHaveCount(
+    0,
+  );
+  expect(state.writes).toEqual([]);
+});
+
+test("on small phones only a confirmed attendee gets the ticket and directions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const state = await setup(page);
+  state.passEnabled = state.tools = true;
+  await page.goto(detail);
+  const pass = page.getByText("Your workshop pass", { exact: true });
+  await expect(pass).toHaveCount(0);
+  await click(page, "Register");
+  await expect(page.getByText("Confirm your spot")).toBeVisible();
+  await expect(pass).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+  await click(page, "Confirm registration");
+  await expect(page.getByText(/You’re in!/)).toBeVisible();
+  await expect(pass).toBeVisible();
+  expect(state.writes).toEqual(["join"]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const directions = new URL(
+    (await page
+      .getByRole("link", { name: "Get directions", exact: true })
+      .getAttribute("href"))!,
+  );
+  expect(directions.origin).toBe("https://www.google.com");
+  expect(directions.searchParams.get("destination")).toBe("Community Hall");
+  expect(directions.href).not.toContain("AB12CD34");
+});
+
+test("Escape dismisses review without registering or losing the invitation", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.goto(detail);
+  await click(page, "Register");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Register", exact: true }),
+  ).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
+test('a portrait poster keeps the workshop title, host and registration accessible', async ({ page }) => {
+  const state = await setup(page);
+  state.poster = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 480;
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  await page.goto(detail);
+  await expect(page.getByRole('img', { name: 'Workshop poster' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Jazz basics' })).toBeVisible();
+  await expect(page.getByText('Hosted by', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Register', exact: true })).toBeInViewport();
+  expect(state.writes).toEqual([]);
+});
+
+test("clipboard denial exposes only the clean public invite on a ticket", async ({ page }) => {
+  const state = await setup(page);
+  state.joined = state.passEnabled = state.publicLink = true;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await page.goto(detail + "?private=example#ticket");
+  await expect(page.getByText("Your workshop pass")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh pass" })).toHaveCount(0);
+  await click(page, "Share workshop");
+  await expect(page.getByText(new URL(detail, page.url()).href, { exact: true })).toBeVisible();
+  await click(page, "Withdraw");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await click(page, "Go back");
+  expect(state.writes).toEqual([]);
+});
+
+for (const [theme, iso, range, weekday, overnight] of [
+  ["light", "2035-01-10T11:30:00Z", "5:00 – 6:30 PM", "Wednesday", false],
+  ["dark", "2035-01-10T05:30:00Z", "11:00 AM – 12:30 PM", "Wednesday", false],
+  ["light", "2035-01-10T18:00:00Z", "11:30 PM – 1:00 AM", "Wednesday", true],
+  ["dark", "2035-01-10T18:30:00Z", "12:00 – 1:30 AM", "Thursday", false],
+] as const) {
+  test(
+    "workshop date tile and IST range " + range + " in " + theme,
+    async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const state = await setup(page);
+      state.startsAt = iso;
+      state.passEnabled = true;
+      await page.goto(detail);
+      const time = page.getByText(range + " IST", { exact: true });
+      await expect(time).toBeVisible();
+      await expect(
+        page.getByText(weekday + " · 90 min", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText("Ends next day")).toHaveCount(
+        overnight ? 1 : 0,
+      );
+      await expect(page.getByText(/Jan 2035/)).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await click(page, "Register");
+      await expect(page.getByText("Confirm your spot")).toBeVisible();
+      await expect(time.last()).toBeVisible();
+      await click(page, "Confirm registration");
+      await expect(
+        page.getByText("Your workshop pass", { exact: true }),
+      ).toBeVisible();
+      await expect(time).toBeVisible();
+    },
+  );
+}

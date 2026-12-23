@@ -106,3 +106,21 @@ Run `npm test -- workshops.spec.ts` after building the browser test bundle. Dela
 ### Arrival and workshop timing
 
 The roster shows the IST check-in opening time and enables manual and camera check-in from one hour before the workshop until its end. The API verifies each arrival. Students can refresh their pass to see Checked in. After arrival the QR and Withdraw action disappear. During a live workshop, the status reads In progress unless the student has checked in. See [the isolated rehearsal](../integration/README.md#workshop-rehearsal) for the full browser journey.
+
+## Workshop creation and registration
+
+The cover previews the title, category and level. An uploaded poster takes precedence over the default illustration. Category and duration shortcuts only edit the local draft. Hosts can still enter custom values. The venue choice controls which date and address fields appear.
+
+Registration shows the schedule in IST, venue, price and remaining availability before the main action. Register opens a separate confirmation. Sharing contact information stays optional. Existing hosting, registration and payment controls still apply.
+
+For a free workshop, the registration action stays within reach while reading the invitation. Review shows one spot, the event time and venue, and any optional contact choice. Going back clears the contact choice. Confirmation is required before submitting the registration. A complete external or linked venue draft shows a summary before publishing.
+
+### Student invitation and ticket
+
+A host poster replaces the default cover artwork. The host badge uses an initial from the public name. Free registration opens a slide-up confirmation sheet. Dismissing the sheet clears the optional contact choice and leaves the invitation open. While submitting, dismissal and repeated confirmation are blocked.
+
+The private ticket requires a confirmed attendee with a pass returned by the API. Draft, cancelled, host and checked-in views omit it. Directions open Google Maps with the venue as the destination. The QR and pass code stay out of the map and calendar links.
+
+Share workshop copies the public URL without query parameters, fragments or ticket details. If clipboard access fails, the selectable URL appears instead. A visible ticket rechecks the workshop when the browser tab becomes visible online, except during review or submission. Students can also reload the page. Withdrawal still requires confirmation.
+
+The invitation, confirmation sheet and pass show a single day/month tile with weekday, duration and the start–end range in IST. The end time is derived from the workshop duration. Ranges crossing noon or midnight show both AM and PM. Overnight workshops explicitly indicate the next day. Calendar links retain the full dates.
