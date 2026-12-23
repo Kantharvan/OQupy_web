@@ -182,10 +182,10 @@ test("register, review, withdraw and never collect money", async ({ page }) => {
   await click(page, "Go back");
   expect(state.writes).toEqual([]);
   await click(page, "Register");
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
   await click(page, "Withdraw");
-  await click(page, "Confirm withdraw");
+  await click(page, "Confirm withdrawal");
   await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
   expect(state.writes).toEqual(["join", "leave"]);
 });
@@ -196,7 +196,7 @@ test("failed join refreshes without replay or false success", async ({
   state.fail = true;
   await page.goto(detail);
   await click(page, "Register");
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   await expect(page.getByText(/Could not confirm/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Register", exact: true }),
@@ -210,7 +210,7 @@ test("disabled flag preserves withdrawal and hides new registration", async ({
   state.joined = true;
   await page.goto(detail);
   await click(page, "Withdraw");
-  await click(page, "Confirm withdraw");
+  await click(page, "Confirm withdrawal");
   await expect(page.getByText(/Registration withdrawn/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Register" })).toHaveCount(0);
 });
@@ -761,10 +761,10 @@ test("contact sharing is optional and needs a valid number", async ({
   await page
     .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
     .click();
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   expect(state.writes).toEqual([]);
   await page.getByLabel("WhatsApp number", { exact: true }).fill("9876543210");
-  await click(page, "Confirm register");
+  await click(page, "Confirm registration");
   await expect(page.getByText(/Registration confirmed/)).toBeVisible();
   expect(state.contact).toEqual({ consent: true, whatsapp: "+919876543210" });
 });
@@ -842,11 +842,11 @@ test('registration shows pending feedback without claiming success or repeating 
   });
   await page.goto(detail);
   await click(page, 'Register');
-  await click(page, 'Confirm register');
+  await click(page, 'Confirm registration');
   try {
     await expect(page.getByText('Registering…', { exact: true })).toBeVisible();
     await expect(page.getByText(/Registration confirmed/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Confirm register' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Confirm registration' })).toHaveCount(0);
   } finally {
     resume();
   }
@@ -944,4 +944,21 @@ test('late feature flags unlock registration without fetching details twice', as
   }
   await expect(register).toBeVisible();
   expect(reads).toBe(1);
+});
+
+test('host previews a workshop and can override shortcuts without publishing', async ({ page }) => {
+  const state = await setup(page, 'instructor');
+  await page.goto('/workshops');
+  await click(page, 'Host a workshop');
+  await page.getByLabel('Workshop title').fill('Afro grooves');
+  await click(page, 'Dance');
+  await expect(page.getByRole('heading', { name: 'Afro grooves' })).toBeVisible();
+  await expect(page.getByLabel('Category')).toHaveValue('Dance');
+  await page.getByLabel('Category').fill('Freestyle');
+  await click(page, '60 min');
+  await expect(page.getByLabel('Duration in minutes')).toHaveValue('60');
+  await page.getByLabel('Duration in minutes').fill('75');
+  await expect(page.getByLabel('Category')).toHaveValue('Freestyle');
+  await expect(page.getByLabel('Duration in minutes')).toHaveValue('75');
+  expect(state.writes).toEqual([]);
 });

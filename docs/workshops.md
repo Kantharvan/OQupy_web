@@ -106,3 +106,9 @@ Run `npm test -- workshops.spec.ts` after building the browser test bundle. Dela
 ### Arrival and workshop timing
 
 The roster shows the IST check-in opening time and enables manual and camera check-in from one hour before the workshop until its end. The API verifies each arrival. Students can refresh their pass to see Checked in. After arrival the QR and Withdraw action disappear. During a live workshop, the status reads In progress unless the student has checked in. See [the isolated rehearsal](../integration/README.md#workshop-rehearsal) for the full browser journey.
+
+## Workshop creation and registration
+
+The cover previews the title, category and level. An uploaded poster takes precedence over the default illustration. Category and duration shortcuts only edit the local draft. Hosts can still enter custom values. The venue choice controls which date and address fields appear.
+
+Registration shows the schedule in IST, venue, price and remaining availability before the main action. Register opens a separate confirmation. Sharing contact information stays optional. Existing hosting, registration and payment controls still apply.

@@ -1,4 +1,5 @@
 "use client";
+import { Cover, Schedule, hints, presets, Availability } from '@/components/workshop-design';
 import { HostTools } from './workshop-host';
 import { workshopCalendar } from "@/lib/workshop-calendar";
 import { usePayments } from "@/lib/workshop-payments";
@@ -91,16 +92,16 @@ function Browse() {
     workshops && hosting && (user?.role === "instructor" || user?.role === "studio_owner");
   return (
     <>
-      <p className="eyebrow">OPENBEE / WORKSHOPS</p>
+      {create && <button className={t.link} onClick={()=>setCreate(false)}>← Back to workshops</button>}
       <h1 className="text-4xl font-bold tracking-tight">
         {create ? "Host a workshop" : "Workshops"}
       </h1>
-      {host && (
+      {host && !create && (
         <button
-          className={create ? "button-secondary" : t.btnPrimary}
+          className={t.btnPrimary}
           onClick={() => setCreate(!create)}
         >
-          {create ? "Back to workshops" : "Host a workshop"}
+          Host a workshop
         </button>
       )}
       {host && create ? (
@@ -220,6 +221,63 @@ function Create() {
       say("Publication unconfirmed. Check My workshops before trying again.");
     }
   }
+  const field = (k: keyof typeof labels) => {
+    const props = {
+      value: d[k],
+      placeholder: hints[k],
+      "aria-label": labels[k],
+      required: true,
+      className: t.inputField + " w-full mt-2 font-normal text-base",
+      onChange: (e: { target: { value: string } }) => {
+        set({ ...d, [k]: e.target.value });
+        say("");
+      },
+    };
+    return (
+      <label key={k} className="block min-w-0 text-sm font-semibold">
+        {k === "date" ? "Date" : k === "time" ? "Start time (IST)" : labels[k]}
+        {k === "description" ? (
+          <textarea rows={3} {...props} maxLength={1500} />
+        ) : (
+          <input
+            {...props}
+            maxLength={k === "venue" ? 250 : k === "title" ? 100 : 48}
+            type={
+              ["date", "time"].includes(k)
+                ? k
+                : ["minutes", "capacity", "fee"].includes(k)
+                  ? "number"
+                  : "text"
+            }
+          />
+        )}
+      </label>
+    );
+  };
+  const chips = (k: keyof typeof presets) => (
+    <div className="flex flex-wrap gap-2">
+      {presets[k].map((v) => (
+        <button
+          key={v}
+          type="button"
+          className="workshop-chip"
+          aria-pressed={d[k] === v}
+          onClick={() => {
+            set({ ...d, [k]: v });
+            say("");
+          }}
+        >
+          {k === "minutes" ? v + " min" : v}
+        </button>
+      ))}
+    </div>
+  );
+  const heading = (n: string, title: string) => (
+    <h2 className="text-xl font-bold tracking-tight pt-2">
+      <span className="mr-3 text-brand-soft text-sm">{n}</span>
+      {title}
+    </h2>
+  );
   if (request && studio)
     return (
       <section className="space-y-4">
@@ -246,11 +304,14 @@ function Create() {
         void publish();
       }}
     >
-      <fieldset disabled={busy || unknown} className="space-y-5">
-        <label className="block">
-          Workshop poster (optional)
+      <fieldset disabled={busy || unknown} className="space-y-4 min-w-0">
+        {d.poster && <Poster data={d.poster} />}
+        <Cover {...d} />
+        <label className="workshop-chip inline-flex items-center focus-within:outline">
+          {d.poster ? "Change poster" : "+ Add poster"}
           <input
-            className="block max-w-full my-2"
+            aria-label="Workshop poster (optional)"
+            className="sr-only"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={async (e) => {
@@ -270,8 +331,13 @@ function Create() {
             }}
           />
         </label>
-        {d.poster && <Poster data={d.poster} />}
-        <p className="eyebrow">Where are you hosting?</p>
+        {heading("01", "Workshop details")}
+        {field("title")}
+        {field("category")}
+        {chips("category")}
+        {field("level")}
+        {field("description")}
+        {heading("02", "Where & when")}
         <div className="flex gap-2 flex-wrap">
           {[
             ...(user?.role === "instructor" ? [["new", "Book a studio"]] : []),
@@ -282,7 +348,7 @@ function Create() {
               key={key}
               type="button"
               aria-pressed={key === mode}
-              className={mode === key ? t.btnPrimary : "button-secondary"}
+              className="workshop-chip"
               onClick={() => {
                 choose(key);
                 set({ ...d, bookingId: "" });
@@ -385,57 +451,37 @@ function Create() {
             )}
           </section>
         )}
+        {mode === "external" && (
+          <>
+            {field("venue")}
+            <div className="grid gap-3 grid-cols-2">
+              {field("date")}
+              {field("time")}
+            </div>
+            {field("minutes")}
+            {chips("minutes")}
+          </>
+        )}
+        {heading("03", "Spots & pricing")}
+        {field("capacity")}
+        {paidHosting || Number(d.fee) > 0 ? field("fee") : <p>Free to attend</p>}
         {paidHosting && (
           <p>
-            A fee above ₹0 requires Razorpay test checkout. No real money will
-            be collected.
+            A fee above ₹0 requires Razorpay test checkout. No real money will be
+            collected.
           </p>
         )}
-        {(Object.keys(labels) as (keyof typeof labels)[])
-          .filter((k) => k !== "fee" || paidHosting || Number(d.fee) > 0)
-          .filter(
-            (k) =>
-              mode === "external" ||
-              !["date", "time", "venue", "minutes"].includes(k),
-          )
-          .map((k) => {
-            const props = {
-              value: d[k],
-              required: true,
-              className: t.inputField + " w-full mt-1",
-              onChange: (e: { target: { value: string } }) => {
-                set({ ...d, [k]: e.target.value });
-                say("");
-              },
-            };
-            return (
-              <label key={k} className="block">
-                {labels[k]}
-                {k === "description" ? (
-                  <textarea {...props} maxLength={1500} />
-                ) : (
-                  <input
-                    {...props}
-                    maxLength={k === "venue" ? 250 : k === "title" ? 100 : 48}
-                    type={
-                      ["date", "time"].includes(k)
-                        ? k
-                        : ["minutes", "capacity", "fee"].includes(k)
-                          ? "number"
-                          : "text"
-                    }
-                  />
-                )}
-              </label>
-            );
-          })}
         <p>
           {mode === "new"
             ? "Next, choose a time and explicitly request the studio. The workshop stays private until you publish it."
             : "Publishing opens registration."}
         </p>
-        <button className={t.btnPrimary}>
-          {busy && !unknown ? "Publishing…" : mode === "new" ? "Choose studio time" : "Publish workshop"}
+        <button className={t.btnPrimary + " w-full"}>
+          {busy && !unknown
+            ? "Publishing…"
+            : mode === "new"
+              ? "Choose studio time"
+              : "Publish workshop"}
         </button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
@@ -474,7 +520,7 @@ function Detail({ id }: { id: string }) {
   if (w && !user && w.publicLink) return <Invite w={w} />;
   return (
     <>
-      <Link href="/workshops" className={t.link}>
+      <Link href="/workshops" className={t.link+" inline-block"}>
         ← Workshops
       </Link>
       {message && <p role="status">{message}</p>}
@@ -496,26 +542,15 @@ function Detail({ id }: { id: string }) {
       ) : (
         <>
           {w.poster && <Poster data={w.poster} />}
-          <p className="eyebrow">
-            {w.category} · {w.level}
-          </p>
-          <h1 className="text-4xl font-bold tracking-tight">{w.title}</h1>
-          <p>Hosted by {w.host}</p>
+          <Cover {...w}/>
           {w.joined && !w.checkedIn && w.pass && !w.cancelled && !w.draft && !w.hosting && (
             <WorkshopPass w={w} pass={w.pass} reload={reload} />
           )}
-          <div className="surface-card p-5 space-y-2">
-            <strong>
-              {when(w.startsAt)} · {w.minutes} min
-            </strong>
-            <p>{w.venue}</p>
-            <p>
-              {w.testPayment ? "Test · " : ""}
-              {price(w.fee)} · {w.going}/{w.capacity} registered
-            </p>
-            <p className={t.brandText}>{status(w)}</p>
+          <Schedule w={w}/>
+          <div className="border-t border-border pt-4">
+            <Availability w={w}/>
+            <p className="text-sm text-text-secondary">{w.going}/{w.capacity} registered</p>
           </div>
-          <p className="whitespace-pre-wrap">{w.description}</p>
           {w.fee > 0 && <Payments w={w} reload={reload} />}
           {w.draft && !w.cancelled && (
             <div className="surface-card p-4">
@@ -530,18 +565,6 @@ function Detail({ id }: { id: string }) {
               </button>
             </div>
           )}
-          {w.publicLink ? (
-            <ShareInvite w={w} />
-          ) : (
-            w.hosting &&
-            !w.draft &&
-            !w.cancelled && (
-              <p className="text-sm text-text-secondary">
-                Public sharing is off. Only eligible accounts can view this
-                workshop.
-              </p>
-            )
-          )}
           {user?.role && accessResolved && !workshops && !w.hosting && !w.joined && w.open && (
             <p role="status">
               Registration isn’t available for this account yet.
@@ -549,9 +572,8 @@ function Detail({ id }: { id: string }) {
           )}
           {review ? (
             <div className="surface-card p-4 space-y-3">
-              <p>
-                {actions[review]} · {w.title}?
-              </p>
+              <h2 className="text-xl font-bold">{review==='join'?'Confirm your spot':actions[review]+' · '+w.title+'?'}</h2>
+              {review==='join'&&<p>{w.title} · {when(w.startsAt)}</p>}
               {review==="join" && w.contactAllowed && <div className="space-y-2">
               <label><input type="checkbox" checked={consent} onChange={e=>{allow(e.target.checked);setPhone("")}}/> Share my WhatsApp number with the host for this workshop only (optional)</label>
               {consent&&<input type="tel" className={t.inputField+" w-full"} aria-label="WhatsApp number" placeholder="10-digit Indian number" maxLength={10} value={phone} onChange={e=>setPhone(e.target.value)}/>}
@@ -566,11 +588,11 @@ function Detail({ id }: { id: string }) {
                 <p>This cannot be undone. Studio bookings remain separate.</p>
               )}
               <button
-                className={t.btnPrimary}
+                className={t.btnPrimary+" w-full"}
                 disabled={busy}
                 onClick={confirm}
               >
-                {busy ? (review === "join" ? "Registering…" : "Saving…") : "Confirm " + actions[review].toLowerCase()}
+                {busy ? (review === "join" ? "Registering…" : "Saving…") : review==="join"?"Confirm registration":review==="leave"?"Confirm withdrawal":"Confirm " + actions[review].toLowerCase()}
               </button>
               <button
                 disabled={busy}
@@ -596,13 +618,31 @@ function Detail({ id }: { id: string }) {
                   className={
                     a === "cancel" || a === "leave"
                       ? "button-secondary"
-                      : t.btnPrimary
+                      : t.btnPrimary+" w-full"
                   }
                   onClick={() => setReview(a)}
                 >
                   {actions[a]}
                 </button>
               ),
+            )
+          )}
+          <section className="space-y-2">
+            <h2 className="text-xl font-semibold">About the workshop</h2>
+            <p className="whitespace-pre-wrap text-text-secondary">
+              {w.description}
+            </p>
+          </section>
+          {w.publicLink ? (
+            <ShareInvite w={w} />
+          ) : (
+            w.hosting &&
+            !w.draft &&
+            !w.cancelled && (
+              <p className="text-sm text-text-secondary">
+                Public sharing is off. Only eligible accounts can view this
+                workshop.
+              </p>
             )
           )}
           {w.hosting && !w.draft && (
@@ -734,49 +774,10 @@ function Invite({ w }: { w: Workshop }) {
   return (
     <article className="space-y-5">
       {w.poster && <Poster data={w.poster} />}
-      <header className="space-y-3">
-        <div className="flex flex-wrap gap-2 text-sm font-semibold">
-          <span className="rounded-full bg-brand px-3 py-1 text-brand-ink">
-            {w.category}
-          </span>
-          <span className="rounded-full bg-bg-card px-3 py-1 border border-border">
-            {w.level}
-          </span>
-        </div>
-        <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-balance">
-          {w.title}
-        </h1>
-        <p className="text-text-secondary">
-          Hosted by <strong className="text-text-primary">{w.host}</strong>
-        </p>
-      </header>
-      <dl className="surface-card px-5 divide-y divide-border">
-        <div className="py-4">
-          <dt className="eyebrow">When</dt>
-          <dd className="mt-1 font-semibold">
-            <time dateTime={w.startsAt}>{when(w.startsAt)}</time> · {w.minutes}{" "}
-            min
-          </dd>
-        </div>
-        <div className="py-4">
-          <dt className="eyebrow">Where</dt>
-          <dd className="mt-1 font-semibold">{w.venue}</dd>
-        </div>
-      </dl>
-      <section className="space-y-2">
-        <h2 className="text-xl font-semibold">About the workshop</h2>
-        <p className="whitespace-pre-wrap text-text-secondary">
-          {w.description}
-        </p>
-      </section>
+      <Cover {...w}/>
+      <Schedule w={w}/>
       <footer className="surface-card p-4 space-y-3">
-        <div className="flex flex-wrap justify-between gap-2 font-semibold">
-          <span>
-            {w.testPayment ? "Test · " : ""}
-            {price(w.fee)}
-          </span>
-          <span className="text-brand-soft">{status(w)}</span>
-        </div>
+        <Availability w={w}/>
         {w.testPayment && (
           <p className="text-sm text-text-secondary">
             Razorpay test mode · No real money changes hands.
@@ -796,6 +797,12 @@ function Invite({ w }: { w: Workshop }) {
           )
         )}
       </footer>
+      <section className="space-y-2">
+        <h2 className="text-xl font-semibold">About the workshop</h2>
+        <p className="whitespace-pre-wrap text-text-secondary">
+          {w.description}
+        </p>
+      </section>
       <ShareInvite w={w} />
     </article>
   );

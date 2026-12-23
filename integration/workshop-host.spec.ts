@@ -96,13 +96,13 @@ test("free workshop with real registration, reschedule and arrival", async ({
     );
     await attendee.goto(page.url());
     await click(attendee, "Register");
-    await click(attendee, "Confirm register");
+    await click(attendee, "Confirm registration");
     await expect(attendee.getByText("Your workshop pass")).toBeVisible();
     await guest.reload();
     await expect(guest.getByText("Full", { exact: true })).toBeVisible();
     await expect(login).toHaveCount(0);
     await click(attendee, "Withdraw");
-    await click(attendee, "Confirm withdraw");
+    await click(attendee, "Confirm withdrawal");
     await expect(
       attendee.getByRole("button", { name: "Register", exact: true }),
     ).toBeVisible();
@@ -114,7 +114,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
     await attendee
       .getByLabel("WhatsApp number", { exact: true })
       .fill("9876543210");
-    await click(attendee, "Confirm register");
+    await click(attendee, "Confirm registration");
     await expect(
       attendee.getByText("Your workshop pass", { exact: true }),
     ).toBeVisible();

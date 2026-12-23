@@ -1561,3 +1561,42 @@ textarea {
 .studio-card .studio-placeholder {
   background: linear-gradient(145deg, #281f1a, #824628);
 }
+
+.workshop-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(165px, 39vw, 230px);
+  border-radius: 24px;
+  padding: clamp(18px, 4vw, 32px);
+  background: #9e4224;
+  color: #fff6dc;
+  overflow: hidden;
+}
+.workshop-cover::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 48%;
+  aspect-ratio: 4/3;
+  background: url(/discover.webp) left bottom / 202% 202% no-repeat;
+}
+.workshop-space { background: #623277; }
+.workshop-space::before { background-position-x: right; }
+.workshop-chip {
+  border: 1px solid currentColor;
+  padding: 8px 15px;
+  border-radius: 24px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.workshop-chip[aria-pressed="true"] { background: #fff6dc; color: #271913; }
+@media (prefers-color-scheme: light) {
+  .workshop-cover { background: #ffcaae; color: #271913; }
+  .workshop-space { background: #dfbdfa; }
+  .workshop-cover::before { background-position-y: top; }
+  .workshop-chip[aria-pressed="true"] { background: #271913; color: #fff6dc; }
+}
