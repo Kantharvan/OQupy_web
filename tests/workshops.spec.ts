@@ -8,6 +8,7 @@ async function setup(page: Page, role = "student", enabled = true) {
     joined: false,
     startsAt: "2035-01-10T11:30:00Z",
     passEnabled: false,
+    poster: "",
     open: true,
     fail: false,
     full: false,
@@ -101,6 +102,7 @@ async function setup(page: Page, role = "student", enabled = true) {
         state.writes.push('edit');return send({revision:1});
       }
       const item = {
+        poster: state.poster,
         external:true,attendance:state.tools && role==='instructor', editRevision:state.tools && role==='instructor'?0:undefined,
         contactAllowed:state.tools && role==='student',
         publicLink: state.publicLink,
@@ -976,7 +978,7 @@ test("registration review keeps the venue visible and clears optional contact on
   await expect(
     page.getByText("Confirm your spot", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Community Hall")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Community Hall")).toBeVisible();
   await page
     .getByRole(mobile ? "switch" : "checkbox", { name: /Share my WhatsApp/ })
     .click();
@@ -986,5 +988,68 @@ test("registration review keeps the venue visible and clears optional contact on
   await expect(page.getByLabel("WhatsApp number", { exact: true })).toHaveCount(
     0,
   );
+  expect(state.writes).toEqual([]);
+});
+
+test("on small phones only a confirmed attendee gets the ticket and directions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const state = await setup(page);
+  state.passEnabled = state.tools = true;
+  await page.goto(detail);
+  const pass = page.getByText("Your workshop pass", { exact: true });
+  await expect(pass).toHaveCount(0);
+  await click(page, "Register");
+  await expect(page.getByText("Confirm your spot")).toBeVisible();
+  await expect(pass).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+  await click(page, "Confirm registration");
+  await expect(page.getByText(/You’re in!/)).toBeVisible();
+  await expect(pass).toBeVisible();
+  expect(state.writes).toEqual(["join"]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const directions = new URL(
+    (await page
+      .getByRole("link", { name: /Get directions/ })
+      .getAttribute("href"))!,
+  );
+  expect(directions.origin).toBe("https://www.google.com");
+  expect(directions.searchParams.get("destination")).toBe("Community Hall");
+  expect(directions.href).not.toContain("AB12CD34");
+});
+
+test("Escape dismisses review without registering or losing the invitation", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.goto(detail);
+  await click(page, "Register");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Register", exact: true }),
+  ).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
+test('a portrait poster keeps the workshop title, host and registration accessible', async ({ page }) => {
+  const state = await setup(page);
+  state.poster = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 480;
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  await page.goto(detail);
+  await expect(page.getByRole('img', { name: 'Workshop poster' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Jazz basics' })).toBeVisible();
+  await expect(page.getByText('Hosted by', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Register', exact: true })).toBeInViewport();
   expect(state.writes).toEqual([]);
 });

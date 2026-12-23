@@ -36,25 +36,42 @@ export function Cover({ title, category, level, poster, host }: CoverProps) {
   const space = !!category.trim() && !/dance/i.test(category);
   const Title = host ? "h1" : "h2";
   return (
-    <header
-      className={
-        poster
-          ? "space-y-2"
-          : "workshop-cover" + (space ? " workshop-space" : "")
-      }
-    >
-      <div className={poster ? "space-y-2" : "relative w-[59%] space-y-2"}>
-        <p className="text-xs font-bold uppercase tracking-wider">
-          {category.trim()
-            ? [category, level].filter(Boolean).join(" · ")
-            : "Workshop preview"}
-        </p>
-        <Title className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-          {title.trim() || "Your workshop"}
-        </Title>
-        {host && <p className="text-sm sm:text-base">Hosted by {host}</p>}
-      </div>
-    </header>
+    <>
+      <header
+        className={
+          poster
+            ? "space-y-2"
+            : "workshop-cover" +
+              (host ? " workshop-invite" : "") +
+              (space ? " workshop-space" : "")
+        }
+      >
+        <div className={poster ? "space-y-2" : "relative w-[59%] space-y-2"}>
+          <p className="text-xs font-bold uppercase tracking-wider">
+            {category.trim()
+              ? [category, level].filter(Boolean).join(" · ")
+              : "Workshop preview"}
+          </p>
+          <Title className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+            {title.trim() || "Your workshop"}
+          </Title>
+        </div>
+      </header>
+      {host && (
+        <div className="flex items-center gap-3 border-b border-border pb-4">
+          <span
+            aria-hidden="true"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-brand/15 text-xl font-extrabold text-brand-soft"
+          >
+            {Array.from(host.trim())[0]?.toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm text-text-secondary">Hosted by</p>
+            <p className="text-lg font-bold">{host}</p>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 export function Schedule({ w }: { w: Workshop }) {

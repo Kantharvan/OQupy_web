@@ -27,7 +27,8 @@ export function SiteHeader({ location, hideTabs = false }: { location?: string; 
   const { user } = useAuth();
   const path = usePathname();
   const home = path === "/studios";
-  const signIn = path.startsWith("/workshops/")
+  const workshop = path.startsWith("/workshops/");
+  const signIn = workshop
     ? "/login?next=" + encodeURIComponent(path)
     : "/login";
   const active = /^\/dashboard\/(bookings|classes)/.test(path)
@@ -87,18 +88,18 @@ export function SiteHeader({ location, hideTabs = false }: { location?: string; 
             </label>
           )}
           {home && <InstallButton />}
-          {!home && (
+          {!home && !workshop && (
             <Link href="/studios" className="header-explore">
               Explore studios
             </Link>
           )}
           <Link
-            href={user ? "/dashboard" : signIn}
+            href={user ? (workshop ? "/workshops" : "/dashboard") : signIn}
             className={
               home ? "button-secondary desktop-action" : "button-secondary"
             }
           >
-            {user ? "My workspace" : "Sign in"}
+            {user ? (workshop ? "Workshops" : "My workspace") : "Sign in"}
             <span aria-hidden="true"> ↗</span>
           </Link>
         </nav>

@@ -215,6 +215,10 @@ export const actions = {
   cancel: "Cancel workshop",
 };
 export type ActionName = keyof typeof actions;
+export function directions(venue: string) {
+  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(venue.trim());
+}
+
 export function options(w: Workshop, enabled: boolean): ActionName[] {
   if (w.cancelled || Date.parse(w.startsAt) <= Date.now()) return [];
   if (w.draft)

@@ -114,3 +114,9 @@ The cover previews the title, category and level. An uploaded poster takes prece
 Registration shows the schedule in IST, venue, price and remaining availability before the main action. Register opens a separate confirmation. Sharing contact information stays optional. Existing hosting, registration and payment controls still apply.
 
 For a free workshop, the registration action stays within reach while reading the invitation. Review shows one spot, the event time and venue, and any optional contact choice. Going back clears the contact choice. Confirmation is required before submitting the registration. A complete external or linked venue draft shows a summary before publishing.
+
+### Student invitation and ticket
+
+A host poster replaces the default cover artwork. The host badge uses an initial from the public name. Free registration opens a slide-up confirmation sheet. Dismissing the sheet clears the optional contact choice and leaves the invitation open. While submitting, dismissal and repeated confirmation are blocked.
+
+The private ticket requires a confirmed attendee with a pass returned by the API. Draft, cancelled, host and checked-in views omit it. Directions open Google Maps with the venue as the destination. The QR and pass code stay out of the map and calendar links.

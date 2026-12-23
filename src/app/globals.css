@@ -1620,3 +1620,36 @@ textarea {
   body:has(input:focus) .workshop-dock { position: static; }
   body:has(.workshop-dock) { scroll-padding-bottom: 170px; }
 }
+
+.workshop-invite { min-height: clamp(204px, 49vw, 282px); }
+.workshop-invite::before { width: 58%; }
+.workshop-invite > div { width: 54%; }
+.workshop-invite h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.03; }
+.registration-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  max-height: 92dvh;
+  width: min(100%, 35rem);
+  max-width: 100%;
+  border-radius: 28px 28px 0 0;
+  overscroll-behavior: contain;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.registration-sheet::backdrop { background: rgb(22 12 8 / 55%); }
+html:has(.registration-sheet[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .registration-sheet[open] { animation: workshop-enter 215ms ease-out; }
+}
+@keyframes workshop-enter { from { transform: translateY(100%); } }
+
+.workshop-actions .button-secondary {
+  padding-inline: 6px;
+  font-size: 14px;
+  min-height: 44px;
+}
+@media (max-width: 350px) {
+  .workshop-actions .button-secondary { grid-column: span 2; }
+}

@@ -17,6 +17,7 @@ import { useRead } from "@/lib/api/use-read";
 import { apiRequest } from "@/lib/api/client";
 import {
   actions,
+  directions,
   useStudioSearch,
   type WorkshopRequest,
   blank,
@@ -56,7 +57,7 @@ export function WorkshopPage({
   const detailKey = id && !resolved ? true : workshops;
   return (
     <>
-      <SiteHeader hideTabs={!!id && !user} />
+      <SiteHeader hideTabs={!!id} />
       <main
         className="mx-auto w-full max-w-2xl p-5 pb-10 space-y-5 break-words"
         key={(user?.id ?? "guest") + String(detailKey) + (id ?? "")}
@@ -515,7 +516,7 @@ function Poster({ data }: { data: string }) {
       unoptimized
       width={800}
       height={800}
-      className="rounded-3xl w-full h-auto max-h-[65vh] object-contain"
+      className="rounded-3xl w-full h-auto max-h-[77svh] object-contain"
       src={"data:image/jpeg;base64," + data}
       alt="Workshop poster"
     />
@@ -544,102 +545,130 @@ function Detail({ id }: { id: string }) {
   } = useWorkshop(apiRequest, id);
 
   const next = encodeURIComponent("/workshops/" + id);
-  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const joining = review === "join";
+  const ticket =
+    w?.joined &&
+    !w.checkedIn &&
+    !w.cancelled &&
+    !w.draft &&
+    !w.hosting &&
+    w.pass;
   useEffect(() => {
-    if (review === "join") {
-      reviewHeading.current?.focus();
-      window.scrollTo(0, 0);
-    }
-  }, [review]);
+    const node = dialog.current;
+    if (!joining || !node) return;
+    node.showModal();
+    return () => node.close();
+  }, [joining]);
+  useEffect(() => {
+    if (ticket) window.scrollTo(0, 0);
+  }, [ticket]);
   const canJoin = w && user?.role && options(w, workshops).includes("join");
-  if (w && user && review === "join")
-    return (
-      <section className="space-y-5">
-        <button
-          className={t.link}
-          disabled={busy}
-          onClick={() => {
-            clearContact();
-            say("");
-            setReview(undefined);
-          }}
-        >
-          Go back
-        </button>
-        <h1
-          ref={reviewHeading}
-          tabIndex={-1}
-          className="text-3xl font-extrabold tracking-tight outline-none"
-        >
-          Confirm your spot
-        </h1>
-        <div className="border-l-4 border-brand pl-3">
-          <h2 className="text-xl font-bold">{w.title}</h2>
-          <p className="text-sm text-text-secondary">Hosted by {w.host}</p>
-        </div>
-        <Schedule w={w} />
-        <div className="surface-card p-4 space-y-3">
-          <div className="flex justify-between font-bold text-lg">
-            <span>1 spot</span>
-            <span>Free</span>
-          </div>
-          <p className="text-sm text-text-secondary">
-            The host will see your name and email if available.
-          </p>
-          {w.contactAllowed && (
-            <>
-              <label className="flex gap-3 items-center border-t border-border pt-3 text-sm">
-                <input
-                  className="size-5 shrink-0 accent-brand"
-                  type="checkbox"
-                  disabled={busy}
-                  checked={consent}
-                  onChange={(e) => {
-                    allow(e.target.checked);
-                    setPhone("");
-                    say("");
-                  }}
-                />
-                Share my WhatsApp number with the host for this workshop only
-                (optional)
-              </label>
-              {consent && (
-                <input
-                  disabled={busy}
-                  type="tel"
-                  className={t.inputField + " w-full"}
-                  aria-label="WhatsApp number"
-                  placeholder="10-digit Indian number"
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    say("");
-                  }}
-                />
-              )}
-            </>
-          )}
-          {message && <p role="alert">{message}</p>}
-        </div>
-        <div>
-          <button
-            className={t.btnPrimary + " w-full"}
-            disabled={busy}
-            onClick={confirm}
+  function backToInvite() {
+    if (busy) return;
+    clearContact();
+    say("");
+    setReview(undefined);
+  }
+  const sheet = w && user && joining && (
+    <dialog
+      className="registration-sheet"
+      ref={dialog}
+      aria-labelledby="registration-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        backToInvite();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) backToInvite();
+      }}
+    >
+      <section className="p-5 space-y-4">
+        <header className="flex items-center justify-between gap-2">
+          <h2
+            id="registration-title"
+            className="text-2xl font-extrabold tracking-tight"
           >
-            {busy ? "Registering…" : "Confirm registration"}
+            Confirm your spot
+          </h2>
+          <button
+            aria-label="Go back"
+            disabled={busy}
+            onClick={backToInvite}
+            className="rounded-full size-11 text-2xl bg-bg-card border border-border"
+          >
+            ×
           </button>
+        </header>
+        <div className="rounded-2xl bg-brand/10 p-4 space-y-1">
+          <h3 className="text-xl font-bold">{w.title}</h3>
+          <p className="text-sm font-semibold">
+            {when(w.startsAt)} · {w.minutes} min
+          </p>
+          <p className="text-sm">{w.venue}</p>
+          <div className="flex justify-between border-t border-brand/30 mt-3 pt-3">
+            <span>1 spot</span>
+            <strong>Free</strong>
+          </div>
         </div>
+        <p className="text-sm text-text-secondary">
+          The host will see your name and email if available.
+        </p>
+        {w.contactAllowed && (
+          <>
+            <label className="flex gap-3 items-center border-t border-border pt-3 text-sm">
+              <input
+                className="size-5 shrink-0 accent-brand"
+                type="checkbox"
+                disabled={busy}
+                checked={consent}
+                onChange={(e) => {
+                  allow(e.target.checked);
+                  setPhone("");
+                  say("");
+                }}
+              />
+              Share my WhatsApp number with the host for this workshop only
+              (optional)
+            </label>
+            {consent && (
+              <input
+                disabled={busy}
+                type="tel"
+                className={t.inputField + " w-full"}
+                aria-label="WhatsApp number"
+                placeholder="10-digit Indian number"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  say("");
+                }}
+              />
+            )}
+          </>
+        )}
+        {message && <p role="alert">{message}</p>}
+
+        <button
+          className={t.btnPrimary + " w-full"}
+          disabled={busy}
+          onClick={confirm}
+        >
+          {busy ? "Registering…" : "Confirm registration"}
+        </button>
       </section>
-    );
+    </dialog>
+  );
   if (w && !user && w.publicLink) return <Invite w={w} />;
   return (
     <>
-      <Link href="/workshops" className={t.link + " inline-block"}>
-        ← Workshops
-      </Link>
-      {message && <p role="status">{message}</p>}
+      {sheet}
+      {!joining &&
+        message &&
+        (!ticket || !message.startsWith("Registration confirmed")) && (
+          <p role="status">{message}</p>
+        )}
       {!w || !user ? (
         failed || !!w ? (
           <>
@@ -659,22 +688,25 @@ function Detail({ id }: { id: string }) {
         )
       ) : (
         <>
-          {w.poster && <Poster data={w.poster} />}
-          <Cover {...w} />
-          {w.joined &&
-            !w.checkedIn &&
-            w.pass &&
-            !w.cancelled &&
-            !w.draft &&
-            !w.hosting && <WorkshopPass w={w} pass={w.pass} reload={reload} />}
-          <Schedule w={w} />
-          {!canJoin && (
-            <div className="border-t border-border pt-4">
-              <Availability w={w} />
-              <p className="text-sm text-text-secondary">
-                {w.going}/{w.capacity} registered
-              </p>
-            </div>
+          {w.joined && !w.pass && options(w, workshops).includes("leave") && (
+            <h2 className="text-3xl font-extrabold">You’re in! 🎉</h2>
+          )}
+          {ticket ? (
+            <WorkshopPass w={w} pass={ticket} reload={reload} />
+          ) : (
+            <>
+              {w.poster && <Poster data={w.poster} />}
+              <Cover {...w} />
+              <Schedule w={w} />
+              {!canJoin && (
+                <div className="border-t border-border pt-4">
+                  <Availability w={w} />
+                  <p className="text-sm text-text-secondary">
+                    {w.going}/{w.capacity} registered
+                  </p>
+                </div>
+              )}
+            </>
           )}
           {w.fee > 0 && <Payments w={w} reload={reload} />}
           {w.draft && !w.cancelled && (
@@ -700,7 +732,7 @@ function Detail({ id }: { id: string }) {
                 Registration isn’t available for this account yet.
               </p>
             )}
-          {review ? (
+          {joining ? null : review ? (
             <div className="surface-card p-4 space-y-3">
               <h2 className="text-xl font-bold">
                 {actions[review]} · {w.title}?
@@ -1003,53 +1035,70 @@ function WorkshopPass({
 }) {
   const { google, ics } = workshopCalendar(w);
   return (
-    <section
-      aria-label="Workshop pass"
-      className="surface-card overflow-hidden"
-    >
-      <header className="bg-brand text-brand-ink px-5 py-4 flex justify-between items-center gap-3">
-        <h2 className="font-bold text-xl">Your workshop pass</h2>
-        <span className="font-mono text-sm">{pass.code}</span>
+    <section aria-label="Workshop pass" className="space-y-4">
+      <header className="text-center space-y-1">
+        <h1 className="text-4xl font-extrabold tracking-tight">
+          You’re in! 🎉
+        </h1>
+        <p role="status" className="text-text-secondary">
+          Registration confirmed for {pass.name}
+        </p>
       </header>
-      <div className="p-5 text-center space-y-3">
-        <p className="font-semibold">{pass.name}</p>
-        <p>
-          {when(w.startsAt)} · {w.venue}
-        </p>
-        {pass.qr.startsWith("data:image/png;base64,") && (
-          <Image
-            unoptimized
-            src={pass.qr}
-            width={204}
-            height={204}
-            className="mx-auto rounded-xl"
-            alt="Private workshop QR code"
-          />
-        )}
-        <p className="text-sm text-text-secondary">
-          Registration confirmed. Keep your QR private and show it to your instructor. Save the event and check your calendar alerts.
-        </p>
-        <button className={t.link} onClick={reload}>
-          Refresh pass
-        </button>
+      <div className="surface-card overflow-hidden">
+        <div className="p-5 bg-brand/15 space-y-1">
+          <h2 className="eyebrow">Your workshop pass</h2>
+          <h3 className="text-2xl font-extrabold tracking-tight">{w.title}</h3>
+          <p className="text-sm font-semibold">
+            {when(w.startsAt)} · {w.minutes} min
+          </p>
+          <p className="text-sm">{w.venue}</p>
+        </div>
+        <div className="p-4 text-center space-y-2 border-t-2 border-dashed border-brand/40">
+          {pass.qr.startsWith("data:image/png;base64,") && (
+            <Image
+              unoptimized
+              src={pass.qr}
+              width={180}
+              height={180}
+              className="mx-auto rounded-xl"
+              alt="Private workshop QR code"
+            />
+          )}
+          <p className="font-mono tracking-widest font-bold">{pass.code}</p>
+          <p className="text-sm text-text-secondary">
+            Keep this pass private. Show it at check-in.
+          </p>
+        </div>
       </div>
-      <div className="p-4 border-t border-dashed border-border flex gap-3 flex-wrap justify-center">
+      <div className="workshop-actions grid grid-cols-2 gap-2 text-center">
+        <a
+          className="button-primary col-span-2"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={directions(w.venue)}
+        >
+          Get directions ↗
+        </a>
         <a
           className="button-secondary"
           target="_blank"
           rel="noopener noreferrer"
           href={google}
         >
-          Google Calendar ↗
+          Google Calendar
         </a>
         <a
           className="button-secondary"
+          title="Download calendar file (.ics)"
           download="openbee-workshop.ics"
           href={"data:text/calendar;charset=utf-8," + encodeURIComponent(ics)}
         >
-          Apple Calendar / .ics
+          Apple Calendar
         </a>
       </div>
+      <button className={t.link + " w-full min-h-11"} onClick={reload}>
+        Refresh pass
+      </button>
     </section>
   );
 }
