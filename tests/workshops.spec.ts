@@ -577,10 +577,10 @@ test("guest invite works with tester-only registration and shares a clean URL", 
     if (/\/(payments|roster)/.test(r.url())) sensitive.push(r.url());
   });
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "share", {
-      value: async (data: ShareData) => {
-        document.body.dataset.shared = data.url;
-      },
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (url: string) => {
+        document.body.dataset.shared = url;
+      } },
     });
   });
   await page.goto(detail + "?campaign=sample#private");
@@ -598,7 +598,9 @@ test("guest invite works with tester-only registration and shares a clean URL", 
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toHaveAttribute("href", "/login?next=" + encodeURIComponent(detail));
-  await click(page, "Share workshop ↗");
+  await expect(page.getByRole("button", { name: "Copy workshop link" })).toHaveCount(0);
+  await click(page, "Share workshop");
+  await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
   await expect(page.locator("body")).toHaveAttribute(
     "data-shared",
     new URL(detail, page.url()).href,
@@ -675,7 +677,7 @@ test("private pass and calendar appear only for an eligible registrant", async (
     expect(invite).not.toContain("AB12CD34");
   }
   state.passEnabled = false;
-  await click(page, "Refresh pass");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(
     page.getByRole("button", { name: "Withdraw", exact: true }),
   ).toBeVisible();
@@ -892,7 +894,7 @@ test("an arrival replaces withdrawal and the private QR after refresh", async ({
   await page.goto(detail);
   await expect(page.getByText("Your workshop pass")).toBeVisible();
   state.checked = true;
-  await click(page, "Refresh pass");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByText("Checked in", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
   await expect(page.getByText("Your workshop pass")).toHaveCount(0);
@@ -1015,7 +1017,7 @@ test("on small phones only a confirmed attendee gets the ticket and directions",
   ).toBe(true);
   const directions = new URL(
     (await page
-      .getByRole("link", { name: /Get directions/ })
+      .getByRole("link", { name: "Get directions", exact: true })
       .getAttribute("href"))!,
   );
   expect(directions.origin).toBe("https://www.google.com");
@@ -1051,5 +1053,22 @@ test('a portrait poster keeps the workshop title, host and registration accessib
   await expect(page.getByRole('heading', { name: 'Jazz basics' })).toBeVisible();
   await expect(page.getByText('Hosted by', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Register', exact: true })).toBeInViewport();
+  expect(state.writes).toEqual([]);
+});
+
+test("clipboard denial exposes only the clean public invite on a ticket", async ({ page }) => {
+  const state = await setup(page);
+  state.joined = state.passEnabled = state.publicLink = true;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await page.goto(detail + "?private=example#ticket");
+  await expect(page.getByText("Your workshop pass")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh pass" })).toHaveCount(0);
+  await click(page, "Share workshop");
+  await expect(page.getByText(new URL(detail, page.url()).href, { exact: true })).toBeVisible();
+  await click(page, "Withdraw");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await click(page, "Go back");
   expect(state.writes).toEqual([]);
 });

@@ -563,6 +563,14 @@ function Detail({ id }: { id: string }) {
   useEffect(() => {
     if (ticket) window.scrollTo(0, 0);
   }, [ticket]);
+  useEffect(() => {
+    if (!ticket || review || busy) return;
+    function refreshOnReturn() {
+      if (document.visibilityState === "visible" && navigator.onLine) reload();
+    }
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => document.removeEventListener("visibilitychange", refreshOnReturn);
+  }, [ticket, review, busy, reload]);
   const canJoin = w && user?.role && options(w, workshops).includes("join");
   function backToInvite() {
     if (busy) return;
@@ -692,7 +700,7 @@ function Detail({ id }: { id: string }) {
             <h2 className="text-3xl font-extrabold">You’re in! 🎉</h2>
           )}
           {ticket ? (
-            <WorkshopPass w={w} pass={ticket} reload={reload} />
+            <WorkshopPass w={w} pass={ticket} />
           ) : (
             <>
               {w.poster && <Poster data={w.poster} />}
@@ -744,7 +752,7 @@ function Detail({ id }: { id: string }) {
                 <p>This cannot be undone. Studio bookings remain separate.</p>
               )}
               <button
-                className={t.btnPrimary + " w-full"}
+                className={review === "leave" ? "workshop-withdraw-confirm" : t.btnPrimary + " w-full"}
                 disabled={busy}
                 onClick={confirm}
               >
@@ -782,9 +790,11 @@ function Detail({ id }: { id: string }) {
                   <button
                     key={a}
                     className={
-                      a === "cancel" || a === "leave"
-                        ? "button-secondary"
-                        : t.btnPrimary + " w-full"
+                      a === "leave"
+                        ? "workshop-withdraw"
+                        : a === "cancel"
+                          ? "button-secondary"
+                          : t.btnPrimary + " w-full"
                     }
                     onClick={() => setReview(a)}
                   >
@@ -927,20 +937,8 @@ function Payments({ w, reload }: { w: Workshop; reload: () => void }) {
 
 function ShareInvite({ w }: { w: Workshop }) {
   const [notice, setNotice] = useState("");
-  async function share(native: boolean) {
+  async function copyInvite() {
     const url = new URL("/workshops/" + w.id, window.location.origin).href;
-    if (native && navigator.share) {
-      try {
-        await navigator.share({
-          title: w.title,
-          text: w.title + " · " + when(w.startsAt),
-          url,
-        });
-        return;
-      } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
-      }
-    }
     try {
       await navigator.clipboard.writeText(url);
       setNotice("Link copied");
@@ -950,14 +948,9 @@ function ShareInvite({ w }: { w: Workshop }) {
   }
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-4">
-        <button className="button-secondary" onClick={() => void share(true)}>
-          Share workshop ↗
-        </button>
-        <button className={t.link} onClick={() => void share(false)}>
-          Copy workshop link
-        </button>
-      </div>
+      <button className="button-secondary" onClick={() => void copyInvite()}>
+        Share workshop
+      </button>
       {notice && (
         <p role="status" className="select-all text-sm">
           {notice}
@@ -1027,11 +1020,9 @@ function Invite({ w }: { w: Workshop }) {
 function WorkshopPass({
   w,
   pass,
-  reload,
 }: {
   w: Workshop;
   pass: NonNullable<Workshop["pass"]>;
-  reload: () => void;
 }) {
   const { google, ics } = workshopCalendar(w);
   return (
@@ -1077,7 +1068,7 @@ function WorkshopPass({
           rel="noopener noreferrer"
           href={directions(w.venue)}
         >
-          Get directions ↗
+          Get directions
         </a>
         <a
           className="button-secondary"
@@ -1096,9 +1087,6 @@ function WorkshopPass({
           Apple Calendar
         </a>
       </div>
-      <button className={t.link + " w-full min-h-11"} onClick={reload}>
-        Refresh pass
-      </button>
     </section>
   );
 }

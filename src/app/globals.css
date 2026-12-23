@@ -1653,3 +1653,23 @@ html:has(.registration-sheet[open]) { overflow: hidden; }
 @media (max-width: 350px) {
   .workshop-actions .button-secondary { grid-column: span 2; }
 }
+
+.workshop-withdraw {
+  min-height: 44px;
+  padding-inline: 4px;
+  color: #ffaca8;
+  font-size: 14px;
+  font-weight: 600;
+}
+.workshop-withdraw:hover { text-decoration: underline; }
+@media (prefers-color-scheme: light) {
+  .workshop-withdraw { color: #ae2525; }
+}
+.workshop-withdraw-confirm {
+  width: 100%;
+  min-height: 48px;
+  background: #ae2525;
+  color: white;
+  font-weight: 700;
+  border-radius: 14px;
+}

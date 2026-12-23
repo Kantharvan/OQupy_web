@@ -120,3 +120,5 @@ For a free workshop, the registration action stays within reach while reading th
 A host poster replaces the default cover artwork. The host badge uses an initial from the public name. Free registration opens a slide-up confirmation sheet. Dismissing the sheet clears the optional contact choice and leaves the invitation open. While submitting, dismissal and repeated confirmation are blocked.
 
 The private ticket requires a confirmed attendee with a pass returned by the API. Draft, cancelled, host and checked-in views omit it. Directions open Google Maps with the venue as the destination. The QR and pass code stay out of the map and calendar links.
+
+Share workshop copies the public URL without query parameters, fragments or ticket details. If clipboard access fails, the selectable URL appears instead. A visible ticket rechecks the workshop when the browser tab becomes visible online, except during review or submission. Students can also reload the page. Withdrawal still requires confirmation.

@@ -160,7 +160,7 @@ test("free workshop with real registration, reschedule and arrival", async ({
     }, qr);
     await click(page, "Scan QR pass");
     await page.getByText("1 checked in · 0 remaining").waitFor();
-    await click(attendee, "Refresh pass");
+    await attendee.reload();
     await expect(
       attendee.getByText("Checked in", { exact: true }),
     ).toBeVisible();
