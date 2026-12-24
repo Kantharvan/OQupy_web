@@ -51,3 +51,7 @@ next-env.d.ts
 /test-results/
 
 /smoke-report/
+
+.open-next/
+.wrangler/
+.dev.vars*

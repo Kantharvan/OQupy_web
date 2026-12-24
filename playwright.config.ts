@@ -30,7 +30,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run start -- --hostname 127.0.0.1 --port 3100",
+    command: process.env.TEST_WORKERS === "1" ? "wrangler dev --local --port 3100" : "npm run start -- --hostname 127.0.0.1 --port 3100",
     url: "http://127.0.0.1:3100/studios",
     reuseExistingServer: false,
   },
