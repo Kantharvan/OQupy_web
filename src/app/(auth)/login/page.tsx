@@ -81,6 +81,14 @@ function LoginContent() {
     }
   }
 
+  if (process.env.NEXT_PUBLIC_WORKERS_READ_ONLY === "true") {
+    return (
+      <AuthShell title="Read-only preview" description="Explore the development catalog. Sign-in and registration are disabled here.">
+        <Link href="/studios">Back to discovery</Link>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
       title={next?.startsWith("/workshops/") ? "Join the workshop" : "A space is waiting for you"}

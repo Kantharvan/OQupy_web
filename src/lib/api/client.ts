@@ -2,7 +2,7 @@ import { studioReturnPath } from "@/lib/booking/return-path";
 
 import { apiEndpoint } from "./endpoint";
 
-const BASE_URL = apiEndpoint();
+const BASE_URL = process.env.NEXT_PUBLIC_WORKERS_READ_ONLY === "true" ? "/api/v1" : apiEndpoint();
 class RateLimitError extends Error {
   constructor(response: Response) {
     const seconds = Number(response.headers.get("Retry-After"));
