@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoLinks } from "@/components/ui/info-links";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -163,6 +164,7 @@ function LoginContent() {
       <Link href={next && !next.startsWith("/dashboard") ? next : "/studios"} className="back-link mt-6">
         ← {next?.startsWith("/studios/") ? "Back to your studio" : next ? "Go back" : "Explore studios first"}
       </Link>
+      <InfoLinks />
     </AuthShell>
   );
 }

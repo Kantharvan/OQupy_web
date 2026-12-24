@@ -87,3 +87,9 @@ Admin → Features → Phone OTP controls the optional SMS form. Google remains 
 Phone sign-in uses OpenBee’s server-side MSG91 widget integration. The pending phone stays in tab session storage across refreshes. Verification URLs omit it. Success, Back to Login or a disabled verification gate clears the pending number. Enter or paste the four-digit widget code (six digits for legacy SMS) within ten minutes. Resend becomes available after 30 seconds. The API enforces cooldowns and validates the verified identity. No provider tokens enter the browser.
 
 [SMS verification preview](phone-login.png) from the local integration build with simulated delivery.
+
+## Public information and workshop support
+
+Visitors can reach /about, /contact, /privacy, /terms and /cancellation from studio discovery, workshops and sign-in. The registration review opens privacy and cancellation in a separate tab so the attendee can keep the partially completed form. These static pages require no login or backend data. Contact links open the visitor's email app. They do not submit a request automatically.
+
+Before publishing, the operator should review the business identity, data uses, retention practices and cancellation terms. Confirm messages actually arrive at hello@openbee.in and workshops@openbee.in. Revisit the free-only cancellation language before accepting live payments. No new consent collection, tracking or paid service is introduced.
