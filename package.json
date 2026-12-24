@@ -20,7 +20,10 @@
     "build:workers": "NEXT_PUBLIC_API_URL=https://oqupy-dev.up.railway.app/api/v1 NEXT_PUBLIC_WORKERS_READ_ONLY=true NEXT_PUBLIC_VERCEL_ENV=preview opennextjs-cloudflare build",
     "postbuild:workers:test": "cp scripts/workers-headers .open-next/assets/_headers",
     "postbuild:workers": "cp scripts/workers-headers .open-next/assets/_headers",
-    "test:workers": "CI=true TEST_WORKERS=1 playwright test"
+    "test:workers": "CI=true TEST_WORKERS=1 playwright test",
+    "build:workers:integration": "NEXT_PUBLIC_API_URL=http://127.0.0.1:4401/api/v1 NEXT_PUBLIC_GOOGLE_CLIENT_ID= opennextjs-cloudflare build",
+    "postbuild:workers:integration": "cp scripts/workers-headers .open-next/assets/_headers",
+    "deploy:workers:preview": "npm run build:workers && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",

@@ -10,7 +10,9 @@ export default defineConfig({
     ["html", { outputFolder: "smoke-report", open: "never" }],
   ],
   use: {
-    baseURL: "https://oqupy-web.vercel.app",
+    baseURL: process.env.TEST_WORKERS === "1"
+      ? "https://openbee-web-preview.openbee-web.workers.dev"
+      : "https://oqupy-web.vercel.app",
     trace: "off",
     screenshot: "only-on-failure",
   },

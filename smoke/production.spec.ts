@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
+import type { Studio } from "../src/lib/api/studios";
 import { hourlyRate, money } from "../src/lib/booking/price";
-const api = "https://api.openbee.in/api/v1";
+const preview = process.env.TEST_WORKERS === "1";
+const api = preview ? "/api/v1" : "https://api.openbee.in/api/v1";
 test("live discovery, search, availability, custom duration and sign-in handoff work without making bookings", async ({
   page,
   request,
@@ -13,14 +15,18 @@ test("live discovery, search, availability, custom duration and sign-in handoff 
       ? r.continue()
       : r.abort(),
   );
-  const response = await request.get(`${api}/studios?limit=1`);
+  const response = await request.get(`${api}/studios?limit=${preview ? 10 : 1}`);
   expect(response.status()).toBe(200);
   const { data } = await response.json();
   expect(
     data.length,
     "Production needs at least one published studio",
   ).toBeGreaterThan(0);
-  const studio = data[0];
+  // Development also contains legacy studios with abbreviated weekday keys.
+  const studio: Studio = preview
+    ? data.find((item: Studio) => Object.keys(item.operationalHours ?? {}).some(day => day.endsWith("day")))
+    : data[0];
+  expect(studio, "An active studio with a weekly schedule is required").toBeTruthy();
   await page.goto("/");
   await expect(page).toHaveURL(/\/studios$/);
   await page.getByLabel("What are you looking for?").fill(studio.name);
@@ -73,6 +79,11 @@ test("live discovery, search, availability, custom duration and sign-in handoff 
   await page
     .getByRole("link", { name: "Sign in to request booking →" })
     .click();
+  if (preview) {
+    await expect(page.getByRole("heading", { name: "Read-only preview" })).toBeVisible();
+    expect(errors).toEqual([]);
+    return;
+  }
   await expect(
     page.getByRole("heading", { name: "A space is waiting for you" }),
   ).toBeVisible();
@@ -90,6 +101,11 @@ test("anonymous workspace entry redirects to sign-in", async ({ page }) => {
   for (const path of ["/dashboard", "/dashboard/admin"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login(?:\?|$)/);
-    await expect(page.locator(".google-signin")).toBeVisible();
+    if (preview) {
+      await expect(page.getByRole("heading", { name: "Read-only preview" })).toBeVisible();
+      await expect(page.getByLabel("Phone number")).toHaveCount(0);
+    } else {
+      await expect(page.locator(".google-signin")).toBeVisible();
+    }
   }
 });
