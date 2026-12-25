@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoLinks } from "@/components/ui/info-links";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRead } from "@/lib/api/use-read";
@@ -259,6 +260,7 @@ function StudiosContent() {
             )}
           </>
         )}
+        <InfoLinks />
       </main>
     </>
   );

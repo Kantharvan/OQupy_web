@@ -1,4 +1,5 @@
 "use client";
+import { InfoLinks } from "@/components/ui/info-links";
 import { Cover, Schedule, WorkshopTime, hints, presets, Availability } from '@/components/workshop-design';
 import { HostTools } from './workshop-host';
 import { workshopCalendar } from "@/lib/workshop-calendar";
@@ -71,6 +72,7 @@ export function WorkshopPage({
         ) : (
           <Browse />
         )}
+        <InfoLinks />
       </main>
     </>
   );
@@ -618,7 +620,9 @@ function Detail({ id }: { id: string }) {
           </div>
         </div>
         <p className="text-sm text-text-secondary">
-          The host will see your name and email if available.
+          The host will see your name and email if available.{" "}
+          <Link className="underline" href="/privacy" target="_blank" rel="noopener">Privacy</Link>{" · "}
+          <Link className="underline" href="/cancellation" target="_blank" rel="noopener">Cancellations</Link>
         </p>
         {w.contactAllowed && (
           <>
