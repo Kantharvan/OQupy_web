@@ -45,7 +45,7 @@ jobs:
     steps:
       - name: Select private temporary fixture path
         run: echo "OQUPY_INTEGRATION_FIXTURE=$RUNNER_TEMP/browser-fixture.json" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: web
           persist-credentials: false
@@ -57,7 +57,7 @@ jobs:
             echo '::error::Configure OQUPY_SRV_READ_KEY with a read-only deploy key for OpenBee_srv. Fork PRs need a trusted maintainer branch; do not use pull_request_target.'
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Kantharvan/OpenBee_srv
           # This experiment depends on the unmerged feature-controls API.
@@ -70,7 +70,7 @@ jobs:
         run: |
           git -C server rev-parse HEAD
           git -C web rev-parse HEAD
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -111,7 +111,7 @@ jobs:
           if [ -f "$RUNNER_TEMP/backend.pid" ]; then kill "$(cat "$RUNNER_TEMP/backend.pid")" || true; fi
       - name: Upload failure screenshots only
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integration-screenshots
           path: web/test-results/**/*.png
